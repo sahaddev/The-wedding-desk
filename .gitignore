@@ -1,0 +1,19 @@
+# Packages and build output
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets: only the example file is shared
+.env*
+!.env.example
+
+# Local database files
+.data/
+
+# Tools and system files
+.vercel/
+.DS_Store
+*.log
