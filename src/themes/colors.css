@@ -1,0 +1,10 @@
+/* Every design colour lives here. Tailwind turns each one into classes,
+   such as bg-page, text-heading and border-bronze. */
+@theme {
+  --color-page: #f9f9f6;
+  --color-section: #f4f4f1;
+  --color-card: #ffffff;
+  --color-main: #0e4b3b;
+  --color-heading: #003326;
+  --color-bronze: #775a1b;
+}
