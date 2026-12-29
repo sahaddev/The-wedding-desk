@@ -4,7 +4,16 @@
   --color-page: #f9f9f6;
   --color-section: #f4f4f1;
   --color-card: #ffffff;
+  --color-chip: #eeeeeb;
+  --color-line: #bfc9c3;
   --color-main: #0e4b3b;
   --color-heading: #003326;
+  --color-body: #1a1c1b;
+  --color-muted: #404945;
   --color-bronze: #775a1b;
+  --color-gold: #e8c178;
+  --color-gold-light: #ffdea6;
+  --color-mint: #82baa5;
+  --color-mint-light: #b5efd8;
+  --shadow-soft: 0 12px 32px -8px rgb(14 75 59 / 0.06);
 }
