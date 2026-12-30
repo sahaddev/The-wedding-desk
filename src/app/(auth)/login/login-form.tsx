@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { useOneAtATime } from "@/app/one-at-a-time";
 import { logInAction } from "../actions";
 import {
   ErrorBanner,
@@ -13,6 +14,7 @@ import {
 
 export function LogInForm() {
   const [result, action, pending] = useActionState(logInAction, null);
+  const mayStart = useOneAtATime(pending);
   const form = useFocusFirstError(result);
   const error = result?.ok === false ? result.error : undefined;
   const wrongLogin = error?.code === "INVALID_LOGIN";
@@ -20,7 +22,15 @@ export function LogInForm() {
   return (
     <>
       {error && !error.fields && <ErrorBanner>{error.message}</ErrorBanner>}
-      <form ref={form} action={action} noValidate className="space-y-5 short:space-y-3">
+      <form
+        ref={form}
+        action={action}
+        onSubmit={(event) => {
+          if (!mayStart()) event.preventDefault();
+        }}
+        noValidate
+        className="space-y-5 short:space-y-3"
+      >
         <Field
           name="email"
           type="email"

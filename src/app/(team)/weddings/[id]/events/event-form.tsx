@@ -17,6 +17,7 @@ import {
   useFocusFirstError,
 } from "@/app/(auth)/form-parts";
 import { ButtonLink } from "@/app/_home/ui";
+import { useOneAtATime } from "@/app/one-at-a-time";
 import { formatClockTime } from "@/lib/dates";
 import type { ActionError, Result } from "@/lib/result";
 import { namePlace, type TimeZone } from "@/lib/time-zones";
@@ -78,6 +79,7 @@ export function EventForm(props: Props) {
   const [mistakes, setMistakes] = useState<Mistakes | null>(null);
   const [banner, setBanner] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
+  const mayStart = useOneAtATime(pending);
   const form = useFocusFirstError(mistakes);
   const message = useRef<HTMLDivElement>(null);
   const eventId = useRef<string>(null);
@@ -140,7 +142,6 @@ export function EventForm(props: Props) {
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
     const details = readEventDetails(event.currentTarget);
     const wrong = findMistakes(
       event.currentTarget,
@@ -149,7 +150,7 @@ export function EventForm(props: Props) {
     );
     setBanner(null);
     setMistakes(wrong);
-    if (wrong) return;
+    if (wrong || !mayStart()) return;
     startTransition(async () => {
       const result = await send(() => save(details));
       if (result.ok) {

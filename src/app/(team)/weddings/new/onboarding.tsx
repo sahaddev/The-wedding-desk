@@ -10,6 +10,7 @@ import {
   useFocusFirstError,
 } from "@/app/(auth)/form-parts";
 import logo from "@/app/icon.png";
+import { useOneAtATime } from "@/app/one-at-a-time";
 import type { ActionError } from "@/lib/result";
 import { createWeddingAction } from "../actions";
 import { findEmpty, readDetails, readField } from "../answers";
@@ -53,6 +54,7 @@ export function Onboarding({ today }: { today: string }) {
   const [mistakes, setMistakes] = useState<Mistakes | null>(null);
   const [banner, setBanner] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
+  const mayStart = useOneAtATime(pending);
   const form = useFocusFirstError(mistakes);
   const heading = useRef<HTMLHeadingElement>(null);
   const weddingId = useRef<string>(null);
@@ -71,7 +73,6 @@ export function Onboarding({ today }: { today: string }) {
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
     const answers = {
       ...readDetails(event.currentTarget),
       creatorIs: readField(event.currentTarget, "creatorIs"),
@@ -81,6 +82,7 @@ export function Onboarding({ today }: { today: string }) {
     if (empty) return setMistakes(empty);
     if (step < 2) return goTo((step + 1) as StepIndex);
 
+    if (!mayStart()) return;
     setMistakes(null);
     weddingId.current ??= newId();
     const input = { ...answers, weddingId: weddingId.current };

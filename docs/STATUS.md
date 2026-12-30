@@ -4,7 +4,7 @@ Last updated: 30 Dec 2026
 
 The Wedding Desk is a free website where Indian couples and their families plan every wedding event in one place. Guests won't need an account: they will use a private link to see their invitation, reply, watch the live stream and share photos.
 
-**Right now:** the home page, sign-up, login, logout, creating a wedding and planning its events work on a developer's computer. The site isn't online yet, and the other planning features are still to be built.
+**Right now:** the home page, sign-up, login, logout, creating a wedding, planning its events and keeping its task list work on a developer's computer. The site isn't online yet, and the other planning features are still to be built.
 
 ## Progress
 
@@ -15,7 +15,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 | – | Home page | Done |
 | 1 | Project setup, database, login and permissions | In progress: account emails and password reset are left |
 | 2 | Wedding setup, team, events and schedule | In progress: a wedding can be created; its details can be edited, including the time and place; events and their timelines work; the team is left |
-| 3 | Tasks, expenses, vendors and dashboard | In progress: the dashboard screen shows the countdown and upcoming events; tasks, expenses and vendors are left |
+| 3 | Tasks, expenses, vendors and dashboard | In progress: tasks work; the dashboard shows the countdown, upcoming events and tasks; expenses and vendors are left |
 | 4 | Family invitations, private links and RSVP | Not started |
 | 5 | Batch email and 2-day reminders | Not started |
 | 6 | Wedding website, themes and live stream | Not started |
@@ -46,7 +46,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **One wedding per person:** someone who is already in a wedding's team can't create one.
 - **Roles:** whoever creates the wedding becomes its admin. A bride or groom gets that role as well.
 - **Next:** "Open our wedding" on the finish screen opens the dashboard.
-- **Not included yet:** the couple photo, love story, team and ready-made task list.
+- **Not included yet:** the couple photo, love story and team.
 
 ### Editing wedding details
 
@@ -57,6 +57,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Reminder:** after the wedding date moves, a message names the other events and their dates, because they don't move by themselves.
 - **Who:** everyone in the wedding's team. If two people edit at once, the later one sees what the other changed and keeps what they typed before saving again.
 - **Lost connection:** here and in onboarding, a message appears and the answers stay.
+- **Double-clicks:** in every form of the site, a second click while something is being sent does nothing.
 - **Unsaved changes:** leaving the page asks first, here and in events. In older browsers, the Back button can still leave without asking.
 
 ### Events
@@ -68,11 +69,22 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Two people at once:** nobody's save silently undoes someone else's, in events and in timeline steps.
 - **Not included yet:** choosing which families come, reminders, photos and QR codes. Guests can't see events yet.
 
+### Tasks
+
+- **Where:** "Tasks" in the side menu opens `/weddings/[id]/tasks`, for the whole wedding team.
+- **Ready-made list:** a wedding without tasks is offered 12 common ones, such as "Book the venue". The team unticks what it doesn't want and adds the rest, or starts with an empty list.
+- **A task:** only its name is required. Who is doing it, the due date and a linked event are optional. The person can be a team member or any typed name. A typed name keeps one spelling: correcting it on one task corrects it on the others, and a message says so. The status is to do, in progress or done.
+- **The list:** grouped into overdue, due soon (the next 14 days), later, no due date and done. It can be filtered by person and by status, and a task can be ticked off in the list.
+- **Adding and editing:** in a panel at the side, or the full screen on a phone. Deleting asks first. Leaving with unsaved changes asks first, and a lost connection keeps what was typed.
+- **Two people at once:** nobody's save silently undoes someone else's.
+- **Deleting an event** keeps the tasks linked to it, without the link.
+- **Not included yet:** reminders about tasks. Until the team can be added, the list of team members shows only the person who created the wedding.
+
 ### Dashboard screen
 
 - **Where:** `/weddings/[id]`, for the wedding's team only. It has its own layout for phones.
-- **Works now:** the couple's names, city, date and countdown, the next three events that aren't over yet, the person's name and role, and logging out. People in several weddings' teams can also switch between them.
-- **Not included yet:** families invited, tasks, total spent and replies say "Opening soon" and show no figures. Their menu items are greyed out with "Soon" until each page is built.
+- **Works now:** the couple's names, city, date and countdown, the next three events that aren't over yet, the number of unfinished and overdue tasks, the next three tasks, the person's name and role, and logging out. People in several weddings' teams can also switch between them.
+- **Not included yet:** families invited, total spent and replies say "Opening soon" and show no figures. Their menu items are greyed out with "Soon" until each page is built.
 - **Managers** don't see the total spent card, or Expenses and Team in the menu. Nobody can be added as a manager yet.
 
 ### Project setup
@@ -81,7 +93,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Database:** the connection, a local database for development, and the indexes (fast lookups and no-duplicate rules) for all 14 planned collections. After the change for events, run `npm run db:indexes` once.
 - **Permissions:** the check for who may do what in a wedding, such as keeping managers out of expenses. The dashboard uses it.
 - **Input checks:** shared checks for text, money, dates and IDs, with clear error messages.
-- **Automatic tests:** they cover the database, accounts, weddings, events, permissions, input checks and error handling.
+- **Automatic tests:** they cover the database, accounts, weddings, events, tasks, permissions, input checks and error handling.
 
 ## What is next
 

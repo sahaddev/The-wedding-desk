@@ -40,6 +40,15 @@ export async function listMemberships(
     .toArray();
 }
 
+/** Everyone in a wedding's team, oldest member first. */
+export async function listMemberIds(weddingId: ObjectId): Promise<ObjectId[]> {
+  const members = await memberships()
+    .find({ weddingId }, { projection: { userId: 1 } })
+    .sort({ createdAt: 1 })
+    .toArray();
+  return members.map(({ userId }) => userId);
+}
+
 /** Call this inside the transaction that creates the wedding. */
 export async function addFirstMember(
   weddingId: ObjectId,

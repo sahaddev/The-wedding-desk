@@ -16,6 +16,7 @@ import {
   useFocusFirstError,
 } from "@/app/(auth)/form-parts";
 import { ButtonLink } from "@/app/_home/ui";
+import { useOneAtATime } from "@/app/one-at-a-time";
 import { formatClockTime, todayIn } from "@/lib/dates";
 import type { ActionError } from "@/lib/result";
 import { endAfterMove } from "@/modules/events/times";
@@ -54,6 +55,7 @@ export function EditForm({
   const [mistakes, setMistakes] = useState<Mistakes | null>(null);
   const [banner, setBanner] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
+  const mayStart = useOneAtATime(pending);
   const form = useFocusFirstError(mistakes);
   const message = useRef<HTMLDivElement>(null);
   const { isUnfinished, setIsUnfinished, handlers } = useUnfinished();
@@ -85,12 +87,11 @@ export function EditForm({
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
     const details = readAllDetails(event.currentTarget);
     const wrong = findMistakes(event.currentTarget, details, REQUIRED);
     setBanner(null);
     setMistakes(wrong);
-    if (wrong) return;
+    if (wrong || !mayStart()) return;
     startTransition(async () => {
       const result = await send(() =>
         updateWeddingAction(saved.id, { ...details, opened }),

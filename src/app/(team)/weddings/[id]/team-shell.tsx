@@ -16,7 +16,7 @@ const ROLE_NAMES: Record<Role, string> = {
   manager: "Manager",
 };
 
-type Section = "dashboard" | "events";
+type Section = "dashboard" | "events" | "tasks";
 
 type MenuProps = {
   dashboard: Dashboard;
@@ -88,7 +88,12 @@ function Menu({
             label="Events"
             current={section === "events" && (isInner ? "true" : "page")}
           />
-          <NotOpenYet icon="tasks" label="Tasks" />
+          <MenuLink
+            href={`/weddings/${wedding.id}/tasks`}
+            icon="tasks"
+            label="Tasks"
+            current={section === "tasks" && (isInner ? "true" : "page")}
+          />
           <NotOpenYet icon="invitations" label="Invitations" />
           <NotOpenYet icon="photos" label="Photos" />
           <NotOpenYet icon="vendors" label="Vendors" />

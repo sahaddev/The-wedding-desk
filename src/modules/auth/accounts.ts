@@ -150,6 +150,14 @@ export async function holdAccount(
   );
 }
 
+/** The names of these people, by ID. For the team module, which knows who may see them. */
+export async function findNames(ids: ObjectId[]): Promise<Map<string, string>> {
+  const found = await users()
+    .find({ _id: { $in: ids } }, { projection: { name: 1 } })
+    .toArray();
+  return new Map(found.map(({ _id, name }) => [_id.toHexString(), name]));
+}
+
 /** The person a session token belongs to, or `null` if it is unknown or expired. */
 export async function findUserByToken(token: string): Promise<User | null> {
   const userId = await findSessionUserId(token);

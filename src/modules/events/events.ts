@@ -15,6 +15,7 @@ import {
   text,
   upcomingDay,
 } from "@/lib/validation";
+import { unlinkEvent } from "@/modules/tasks/records";
 import {
   readSharedDetails,
   saveSharedDetails,
@@ -167,6 +168,17 @@ export async function getUpcomingEvents(
     upcoming: all.filter((event) => !isOver(event, localNow)).slice(0, 3),
     hasEvents: all.length > 0,
   };
+}
+
+/** For the tasks module, which checks permission first. */
+export async function listEventIds(
+  weddingId: ObjectId,
+  transaction?: ClientSession,
+): Promise<Set<string>> {
+  const found = await events()
+    .find({ weddingId }, { projection: { _id: 1 }, session: transaction })
+    .toArray();
+  return new Set(found.map(({ _id }) => _id.toHexString()));
 }
 
 export async function getEvent(
@@ -335,7 +347,8 @@ export async function updateWeddingAndEvent(
 }
 
 /**
- * Deletes an event and its timeline. The wedding keeps its own date, time and venue.
+ * Deletes an event and its timeline. The wedding keeps its own date, time and venue, and
+ * the event's tasks stay without it.
  * Invitations, reminders and photos must be handled here too once they are built.
  */
 export async function deleteEvent(
@@ -344,7 +357,13 @@ export async function deleteEvent(
   eventId: ObjectId,
 ): Promise<void> {
   const access = await requirePermission(userId, weddingId, "events");
-  await events().deleteOne({ _id: eventId, weddingId: access.weddingId });
+  await withTransaction(async (transaction) => {
+    await unlinkEvent(access.weddingId, eventId, transaction);
+    await events().deleteOne(
+      { _id: eventId, weddingId: access.weddingId },
+      { session: transaction },
+    );
+  });
 }
 
 const stepId = objectId.transform((id) => id.toHexString());

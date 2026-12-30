@@ -15,6 +15,7 @@ import {
   useFocusFirstError,
 } from "@/app/(auth)/form-parts";
 import { cardClass } from "@/app/_home/ui";
+import { useOneAtATime } from "@/app/one-at-a-time";
 import { formatClockTime } from "@/lib/dates";
 import type { ActionError, Result } from "@/lib/result";
 import { isNextDayStep } from "@/modules/events/times";
@@ -231,6 +232,7 @@ function StepForm({
   const [mistakes, setMistakes] = useState<Mistakes | null>(null);
   const [banner, setBanner] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
+  const mayStart = useOneAtATime(pending);
   const form = useFocusFirstError(mistakes);
   const formId = useId();
   const [isChanged, setIsChanged] = useState(false);
@@ -256,7 +258,6 @@ function StepForm({
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
     const typed = readTyped(event.currentTarget);
     const wrong = findMistakes(event.currentTarget, typed, ["time", "title"]);
     if (wrong) {
@@ -267,6 +268,7 @@ function StepForm({
   }
 
   function run(request: () => Promise<Result<void>>) {
+    if (!mayStart()) return;
     setBanner(null);
     setMistakes(null);
     startTransition(async () => {

@@ -4,8 +4,17 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
 
-/** A message that the page's address asked for. Closing it cleans the address. */
-export function Notice({ children }: { children: ReactNode }) {
+/**
+ * A message above the page's content. Without `onClose`, the page's address asked for it,
+ * and closing it cleans the address.
+ */
+export function Notice({
+  onClose,
+  children,
+}: {
+  onClose?: () => void;
+  children: ReactNode;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   return (
@@ -16,8 +25,8 @@ export function Notice({ children }: { children: ReactNode }) {
       <div className="min-w-0 flex-1 space-y-3 py-1.5">{children}</div>
       <button
         type="button"
-        aria-label="Close this reminder"
-        onClick={() => router.replace(pathname, { scroll: false })}
+        aria-label="Close this message"
+        onClick={onClose ?? (() => router.replace(pathname, { scroll: false }))}
         className="text-muted hover:text-heading flex size-11 shrink-0 items-center justify-center rounded-lg transition-colors"
       >
         <Icon name="close" />

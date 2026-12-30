@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { logOutAction } from "@/app/(auth)/actions";
+import { useOneAtATime } from "@/app/one-at-a-time";
 import { LEAVES_PAGE } from "./unsaved-guard";
 
 const looks = {
@@ -13,9 +14,13 @@ const looks = {
 
 export function LogOutButton({ look = "button" }: { look?: keyof typeof looks }) {
   const [result, action, pending] = useActionState(logOutAction, null);
+  const mayStart = useOneAtATime(pending);
   return (
     <form
       action={action}
+      onSubmit={(event) => {
+        if (!mayStart()) event.preventDefault();
+      }}
       {...LEAVES_PAGE}
       className="flex items-center justify-center gap-4"
     >

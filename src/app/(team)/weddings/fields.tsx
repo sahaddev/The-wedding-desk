@@ -94,6 +94,7 @@ export function DateField({
   initial,
   edited,
   disabled = false,
+  optional = false,
   error,
 }: {
   name: string;
@@ -102,13 +103,14 @@ export function DateField({
   initial: string;
   edited?: boolean;
   disabled?: boolean;
+  optional?: boolean;
   error?: string;
 }) {
   const [day, setDay] = useState(initial);
   const shownDay = !disabled && isCalendarDay(day) ? formatDay(day) : null;
   return (
     <div>
-      <FieldLabel name={name} edited={edited} disabled={disabled}>
+      <FieldLabel name={name} edited={edited} disabled={disabled} optional={optional}>
         {label}
       </FieldLabel>
       <div className="relative">
@@ -121,7 +123,7 @@ export function DateField({
           value={day}
           onChange={(event) => setDay(event.target.value)}
           disabled={disabled}
-          required
+          required={!optional}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${name}-note` : undefined}
           className={`${inputClass(Boolean(error), edited)} peer disabled:bg-chip min-h-12.5 appearance-none pr-4 disabled:cursor-not-allowed short:min-h-10.5`}

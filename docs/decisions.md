@@ -70,6 +70,25 @@ The product owner tested events on 30 Dec 2026 and asked for these problems to b
 - **Unsaved changes:** the event form, the timeline and "Edit details" ask before someone leaves the page.
 - **Half-typed dates and times:** they are never saved as empty. The form asks the person to finish or clear them.
 
+## Tasks
+
+- **Ready-made tasks (30 Dec 2026):** a wedding without tasks is asked first. It sees 12 suggestions, can untick any of them, and gets only the ones it adds. `createWedding` doesn't add tasks, which replaces what the PRD, database design and API design say. The tasks come without a due date or a person, and each can be edited or deleted like any other.
+- **Who does it (30 Dec 2026):** a team member, or any typed name, such as an uncle who isn't in the team. One field does both and also suggests names used before.
+- **Event link (30 Dec 2026):** a task can be linked to one event. It is optional, and stored as `eventId`.
+- **Who manages tasks:** the whole team, managers included.
+
+These were chosen by Claude while building, on 30 Dec 2026. The product owner can change them:
+
+- **Deleting an event:** its tasks stay in the list, without the link.
+- **"Start with an empty list":** this isn't remembered. While the wedding has no tasks, the next visit offers the ready-made ones again.
+- **Groups:** Overdue, Due soon (the next 14 days), Later, No due date and Done. "Later" isn't in the design. The day where the wedding is decides what is overdue.
+- **Due date:** optional, today or later, up to 5 years ahead. A task that is already overdue may keep its date.
+- **A typed name that matches a team member:** the task is linked to that member. If two members share the name, it stays a plain name.
+- **One spelling for each person:** a typed name that is new to a task gets the spelling it already has on the wedding's oldest other task, so "uncle ravi" becomes "Uncle Ravi". Changing the spelling on a task that already has the name corrects it on the wedding's other tasks too, and a message says how many. A team member's name stays as their account has it. The product owner asked for this after testing on 30 Dec 2026.
+- **Unticking a task:** it goes back to "To do", or to "In progress" if it was ticked by mistake during the same visit.
+- **Opening a task while its tick is being saved:** the panel starts from the status the list shows. If the tick then fails, that status counts as an unsaved change. Saving a status that is already saved is never treated as a conflict.
+- **Dashboard:** it shows the next three unfinished tasks, which can be ticked off there.
+
 ## Photos and storage
 
 - **Storage:** 2 GB per wedding, kept as a setting.
@@ -79,7 +98,7 @@ The product owner tested events on 30 Dec 2026 and asked for these problems to b
 ## Data and content
 
 - **Field names:** use the ones in the database design.
-- **Ready-made tasks and categories:** Claude drafts them for the product owner's approval when those features are reached.
+- **Ready-made tasks and categories:** Claude drafts them for the product owner's approval when those features are reached. The tasks are done; see "Tasks" above.
 - **Designs:** the 4 designs come from the product owner.
 
 ## Before launch

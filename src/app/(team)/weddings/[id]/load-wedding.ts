@@ -6,6 +6,9 @@ import { AppError } from "@/lib/result";
 import { requireUser } from "@/modules/auth/current-user";
 import { getEvent, getEvents, getUpcomingEvents } from "@/modules/events/events";
 import type { WeddingEvent } from "@/modules/events/types";
+import { getTasks, getTaskSummary, type TaskSummary } from "@/modules/tasks/tasks";
+import type { Task } from "@/modules/tasks/types";
+import { getTeamNames } from "@/modules/team/members";
 import { type Dashboard, getDashboard } from "@/modules/weddings/dashboard";
 import { getWedding, type Wedding } from "@/modules/weddings/weddings";
 
@@ -26,6 +29,18 @@ export function loadEvents(params: Params): Promise<WeddingEvent[]> {
 
 export function loadUpcomingEvents(params: Params) {
   return load(params, getUpcomingEvents);
+}
+
+export function loadTasks(params: Params): Promise<Task[]> {
+  return load(params, getTasks);
+}
+
+export function loadTaskSummary(params: Params): Promise<TaskSummary> {
+  return load(params, getTaskSummary);
+}
+
+export function loadTeamNames(params: Params): Promise<string[]> {
+  return load(params, getTeamNames);
 }
 
 export async function loadEvent(params: EventParams): Promise<WeddingEvent> {

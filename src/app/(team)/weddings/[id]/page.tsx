@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Arch, ButtonLink, cardClass } from "@/app/_home/ui";
-import { countdown, formatDay, formatShortDay } from "@/lib/dates";
+import { countdown, formatDay, formatShortDay, todayIn } from "@/lib/dates";
 import { requireUser } from "@/modules/auth/current-user";
 import type { WeddingEvent } from "@/modules/events/types";
+import type { TaskSummary } from "@/modules/tasks/tasks";
 import { getMyWeddings, type Wedding } from "@/modules/weddings/weddings";
 import { CheckNotices } from "./check-notices";
 import { Icon, type IconName } from "./icons";
 import { TimeAndVenue } from "./events/event-line";
-import { loadDashboard, loadEvents, loadUpcomingEvents } from "./load-wedding";
+import {
+  loadDashboard,
+  loadEvents,
+  loadTaskSummary,
+  loadUpcomingEvents,
+} from "./load-wedding";
+import { NextTasks } from "./tasks/next-tasks";
 import { TeamShell } from "./team-shell";
 
 export const metadata: Metadata = {
@@ -17,8 +24,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * Only the wedding's own details and its events are real so far. The other cards say what will appear
- * there, without figures, until their features are built.
+ * The wedding's own details, its events and its tasks are real so far. The other cards
+ * say what will appear there, without figures, until their features are built.
  */
 export default async function DashboardPage({
   params,
@@ -26,13 +33,15 @@ export default async function DashboardPage({
 }: PageProps<"/weddings/[id]">) {
   const user = await requireUser();
   const dashboard = await loadDashboard(params);
-  const [weddings, events, { check }] = await Promise.all([
+  const [weddings, events, tasks, { check }] = await Promise.all([
     getMyWeddings(user.id),
     loadUpcomingEvents(params),
+    loadTaskSummary(params),
     searchParams,
   ]);
   const allEvents = check ? await loadEvents(params) : [];
-  const { id, brideName, groomName, weddingDate, city } = dashboard.wedding;
+  const { id, brideName, groomName, weddingDate, city, timeZone } = dashboard.wedding;
+  const tasksPage = `/weddings/${id}/tasks`;
   const editPage = `/weddings/${id}/edit`;
   return (
     <TeamShell dashboard={dashboard} weddings={weddings} userName={user.name}>
@@ -59,20 +68,18 @@ export default async function DashboardPage({
         >
           <CountdownCard wedding={dashboard.wedding} editPage={editPage} />
           <SummaryCard title="Families invited" />
-          <SummaryCard title="Tasks to finish" />
+          <TasksCard tasks={tasks} tasksPage={tasksPage} />
           {dashboard.seesExpenses && <SummaryCard title="Total spent" />}
         </div>
 
         <div className="mt-6 grid gap-6 xl:grid-cols-12">
           <UpcomingEvents {...events} eventsPage={`/weddings/${id}/events`} />
-          <Panel
-            title="Tasks"
-            icon="tasks"
-            heading="What needs doing next"
-            className="max-md:order-first xl:col-span-7"
-          >
-            You&apos;ll see who is doing what, what is due soon and what is overdue.
-          </Panel>
+          <TasksPanel
+            weddingId={id}
+            tasks={tasks}
+            tasksPage={tasksPage}
+            today={todayIn(timeZone)}
+          />
           <Panel
             title="Replies by event"
             icon="invitations"
@@ -135,6 +142,83 @@ function SummaryCard({ title }: { title: string }) {
   );
 }
 
+function TasksCard({ tasks, tasksPage }: { tasks: TaskSummary; tasksPage: string }) {
+  const { left, overdue, hasTasks } = tasks;
+  return (
+    <Link
+      href={tasksPage}
+      prefetch={false}
+      className={`${cardClass} ${summaryClass} hover:border-heading transition-colors`}
+    >
+      <p className="text-heading font-serif text-2xl leading-8">Tasks to finish</p>
+      {hasTasks ? (
+        <p className="flex items-end justify-between gap-3">
+          <span className="text-heading font-serif text-[40px] leading-11">{left}</span>
+          {overdue > 0 && (
+            <span className="bg-error-light/70 text-error-deep mb-1 rounded-full px-3 text-sm leading-6 font-medium">
+              {overdue} overdue
+            </span>
+          )}
+          {left === 0 && <span className="text-bronze mb-1 text-sm">All done</span>}
+        </p>
+      ) : (
+        <p className="text-bronze text-sm">Start your list</p>
+      )}
+    </Link>
+  );
+}
+
+function TasksPanel({
+  weddingId,
+  tasks: { next, hasTasks },
+  tasksPage,
+  today,
+}: {
+  weddingId: string;
+  tasks: TaskSummary;
+  tasksPage: string;
+  today: string;
+}) {
+  const place = "max-md:order-first xl:col-span-7";
+  if (next.length === 0) {
+    return (
+      <Panel
+        title="Tasks"
+        icon="tasks"
+        heading={hasTasks ? "Every task is done" : "What needs doing next"}
+        className={place}
+        link={{ href: tasksPage, label: hasTasks ? "See all" : "Start your list" }}
+      >
+        {hasTasks
+          ? "Add another whenever something comes up."
+          : "Begin with the usual wedding tasks, or add your own."}
+      </Panel>
+    );
+  }
+  return (
+    <section className={`${cardClass} p-5 md:p-8 ${place}`}>
+      <PanelHeading title="Tasks" href={tasksPage} />
+      <NextTasks weddingId={weddingId} tasks={next} today={today} />
+    </section>
+  );
+}
+
+function PanelHeading({ title, href }: { title: string; href: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <h2 className="text-heading text-xl font-semibold">{title}</h2>
+      <Link
+        href={href}
+        prefetch={false}
+        className="text-main hover:text-heading -my-2 -mr-1 flex items-center gap-1 px-1 py-2 text-[15px] font-semibold"
+      >
+        See all
+        <Icon name="next" className="size-4" />
+      </Link>
+    </div>
+  );
+}
+
 function UpcomingEvents({
   upcoming,
   hasEvents,
@@ -161,17 +245,7 @@ function UpcomingEvents({
   }
   return (
     <section className={`${cardClass} p-5 md:p-8 xl:col-span-5`}>
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-heading text-xl font-semibold">Upcoming events</h2>
-        <Link
-          href={eventsPage}
-          prefetch={false}
-          className="text-main hover:text-heading -my-2 -mr-1 flex items-center gap-1 px-1 py-2 text-[15px] font-semibold"
-        >
-          See all
-          <Icon name="next" className="size-4" />
-        </Link>
-      </div>
+      <PanelHeading title="Upcoming events" href={eventsPage} />
       <ul className="divide-line/60 mt-3 divide-y">
         {upcoming.map((event) => (
           <li key={event.id}>

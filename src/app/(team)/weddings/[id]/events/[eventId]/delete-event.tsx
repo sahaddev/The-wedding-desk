@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { useOneAtATime } from "@/app/one-at-a-time";
 import type { ActionError } from "@/lib/result";
 import { QuestionDialog } from "../../../question-dialog";
 import { send } from "../../../send";
@@ -22,9 +23,11 @@ export function DeleteEvent({
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
+  const mayStart = useOneAtATime(pending);
   const router = useRouter();
 
   function remove() {
+    if (!mayStart()) return;
     setError(null);
     startTransition(async () => {
       const result = await send(() => deleteEventAction(weddingId, eventId));
@@ -53,7 +56,7 @@ export function DeleteEvent({
         pending={pending}
         error={error}
       >
-        This can&apos;t be undone.
+        This can&apos;t be undone. Tasks linked to it stay in your list.
         {isWedding && " Your wedding's own date, time and venue stay as they are."}
       </QuestionDialog>
     </>

@@ -66,6 +66,7 @@ const shapes = {
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
   add: <path d="M12 5v14M5 12h14" />,
+  down: <path d="m6 9 6 6 6-6" />,
   next: <path d="m9.5 6 6 6-6 6" />,
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,
   clock: (

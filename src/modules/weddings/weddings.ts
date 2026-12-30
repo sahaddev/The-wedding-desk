@@ -124,9 +124,8 @@ const createWeddingInput = weddingDetails(HOME_TIME_ZONE).extend({
  * Creates the wedding and makes its creator an admin. Someone who is already in a
  * wedding's team can't create one.
  *
- * It doesn't add the ready-made tasks yet, because the product owner approves that list
- * when the task planner is built. It also accepts people whose email isn't verified,
- * because verification isn't built either.
+ * It adds no tasks, because the Tasks page offers the ready-made ones instead. It accepts
+ * people whose email isn't verified, because verification isn't built yet.
  */
 export async function createWedding(
   userId: ObjectId,
