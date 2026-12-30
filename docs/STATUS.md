@@ -4,7 +4,7 @@ Last updated: 30 Dec 2026
 
 The Wedding Desk is a free website where Indian couples and their families plan every wedding event in one place. Guests won't need an account: they will use a private link to see their invitation, reply, watch the live stream and share photos.
 
-**Right now:** the home page, sign-up, login, logout and creating a wedding work on a developer's computer. The dashboard screen is there too, but the site isn't online yet and none of the planning features work yet.
+**Right now:** the home page, sign-up, login, logout, creating a wedding and planning its events work on a developer's computer. The site isn't online yet, and the other planning features are still to be built.
 
 ## Progress
 
@@ -14,8 +14,8 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 | --- | --- | --- |
 | – | Home page | Done |
 | 1 | Project setup, database, login and permissions | In progress: account emails and password reset are left |
-| 2 | Wedding setup, team, events and schedule | In progress: a wedding can be created; its details can be edited, including the time and place; the team and events are left |
-| 3 | Tasks, expenses, vendors and dashboard | In progress: the dashboard screen is built, without figures; tasks, expenses and vendors are left |
+| 2 | Wedding setup, team, events and schedule | In progress: a wedding can be created; its details can be edited, including the time and place; events and their timelines work; the team is left |
+| 3 | Tasks, expenses, vendors and dashboard | In progress: the dashboard screen shows the countdown and upcoming events; tasks, expenses and vendors are left |
 | 4 | Family invitations, private links and RSVP | Not started |
 | 5 | Batch email and 2-day reminders | Not started |
 | 6 | Wedding website, themes and live stream | Not started |
@@ -46,35 +46,46 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **One wedding per person:** someone who is already in a wedding's team can't create one.
 - **Roles:** whoever creates the wedding becomes its admin. A bride or groom gets that role as well.
 - **Next:** "Open our wedding" on the finish screen opens the dashboard.
-- **Not included yet:** the couple photo, love story, team, events and ready-made task list.
+- **Not included yet:** the couple photo, love story, team and ready-made task list.
 
 ### Editing wedding details
 
 - **Where:** "Edit details" on the dashboard opens `/weddings/[id]/edit`. Without a date, the countdown card links there too.
 - **What can change:** the couple's names, the date (including "We haven't decided yet") and the city, with the same checks as onboarding. The start time, venue, full address and Google Maps link are optional. The time zone is India unless someone changes it.
 - **Live preview:** an invitation card shows what is being typed, with a gold dot beside each change that isn't saved. It is beside the form on large screens and above it on phones and tablets.
-- **Not shown elsewhere yet:** only the edit page shows the time, venue, address and map link.
+- **Shared with the Wedding event:** the date, start time, venue and map link are the same in both places. The address is shown only on the edit page. A new start time that the event's end time doesn't fit clears that end time, and the page says so.
+- **Reminder:** after the wedding date moves, a message names the other events and their dates, because they don't move by themselves.
 - **Who:** everyone in the wedding's team. If two people edit at once, the later one sees what the other changed and keeps what they typed before saving again.
 - **Lost connection:** here and in onboarding, a message appears and the answers stay.
+- **Unsaved changes:** leaving the page asks first, here and in events. In older browsers, the Back button can still leave without asking.
+
+### Events
+
+- **Where:** "Events" in the side menu opens `/weddings/[id]/events`, for the whole wedding team. It lists every event by day, then time.
+- **Adding:** quick buttons suggest Haldi, Mehndi, Sangeet, Wedding and Reception, or the team can add its own. Only the name and date are required. Choosing another kind keeps what was typed. The start and end time, venue, Google Maps link and team notes are optional. An event can last up to 16 hours, and an end after midnight says "next day".
+- **Event page:** the details, and a timeline of the day whose steps can be added, changed, or removed after a question. Early-morning steps of an evening event come last and say "Next day". Events can be edited, or deleted after a question.
+- **The Wedding event:** it starts from the wedding's own details, and the two always stay the same. There can be only one. Deleting it leaves the wedding's details as they are.
+- **Two people at once:** nobody's save silently undoes someone else's, in events and in timeline steps.
+- **Not included yet:** choosing which families come, reminders, photos and QR codes. Guests can't see events yet.
 
 ### Dashboard screen
 
 - **Where:** `/weddings/[id]`, for the wedding's team only. It has its own layout for phones.
-- **Works now:** the couple's names, city, date and countdown, the person's name and role, and logging out. People in several weddings' teams can also switch between them.
-- **Not included yet:** families invited, tasks, total spent, upcoming events and replies say "Opening soon" and show no figures. Their menu items are greyed out with "Soon" until each page is built.
+- **Works now:** the couple's names, city, date and countdown, the next three events that aren't over yet, the person's name and role, and logging out. People in several weddings' teams can also switch between them.
+- **Not included yet:** families invited, tasks, total spent and replies say "Opening soon" and show no figures. Their menu items are greyed out with "Soon" until each page is built.
 - **Managers** don't see the total spent card, or Expenses and Team in the menu. Nobody can be added as a manager yet.
 
 ### Project setup
 
 - **App:** a Next.js project with the design colours and error pages in place.
-- **Database:** the connection, a local database for development, and the indexes (fast lookups and no-duplicate rules) for all 14 planned collections.
+- **Database:** the connection, a local database for development, and the indexes (fast lookups and no-duplicate rules) for all 14 planned collections. After the change for events, run `npm run db:indexes` once.
 - **Permissions:** the check for who may do what in a wedding, such as keeping managers out of expenses. The dashboard uses it.
 - **Input checks:** shared checks for text, money, dates and IDs, with clear error messages.
-- **Automatic tests:** they cover the database, accounts, weddings, permissions, input checks and error handling.
+- **Automatic tests:** they cover the database, accounts, weddings, events, permissions, input checks and error handling.
 
 ## What is next
 
-- **Step 2:** events, then the team. The wedding event should become the only place that holds the time and venue, with the edit page changing that event, so the two can never disagree.
+- **Step 2:** the team: adding the bride, groom, admins and managers.
 - **Step 1:** email verification, password reset and the link that lets an invited team member set up their login. All three need email to be set up.
 
 ## Still to decide or do before launch

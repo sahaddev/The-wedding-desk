@@ -1,20 +1,24 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { type Filter, MongoServerError, type ObjectId } from "mongodb";
+import {
+  type ClientSession,
+  type Filter,
+  MongoServerError,
+  type ObjectId,
+} from "mongodb";
 import { z } from "zod";
-import { indianToday, latestWeddingDay, WEDDING_YEARS_AHEAD } from "@/lib/dates";
 import { getCollection, withTransaction } from "@/lib/db/client";
 import { objectId } from "@/lib/ids";
 import { requirePermission } from "@/lib/permissions";
 import { AppError } from "@/lib/result";
 import { HOME_TIME_ZONE, TIME_ZONES, type TimeZone } from "@/lib/time-zones";
 import {
-  calendarDay,
   clockTime,
   optionalMapLink,
   optionalText,
   parseInput,
   text,
+  upcomingDay,
 } from "@/lib/validation";
 import { holdAccount } from "@/modules/auth/accounts";
 import {
@@ -83,28 +87,20 @@ const ROLES_OF_CREATOR = {
 } satisfies Record<string, Role[]>;
 
 /**
- * What onboarding and the edit page both ask. `savedDate` may stay as it is after the
+ * What onboarding and the edit page both ask. A date can be today or later, where the
+ * wedding is. `savedDate` may stay as it is after the
  * wedding day has passed, so the other details can still be corrected.
  */
-const weddingDetails = (savedDate: string | null = null) =>
+const weddingDetails = (timeZone: TimeZone, savedDate: string | null = null) =>
   z.object({
     brideName: text(100),
     groomName: text(100),
-    weddingDate: calendarDay
-      .refine(
-        (day) => day >= indianToday() || day === savedDate,
-        "Choose today or a later date",
-      )
-      .refine(
-        (day) => day <= latestWeddingDay(),
-        `Choose a date within the next ${WEDDING_YEARS_AHEAD} years`,
-      )
-      .nullable(),
+    weddingDate: upcomingDay(timeZone, savedDate).nullable(),
     city: text(100),
   });
 
-const editedDetails = (savedDate: string | null) =>
-  weddingDetails(savedDate)
+const editedDetails = (timeZone: TimeZone, savedDate: string | null) =>
+  weddingDetails(timeZone, savedDate)
     .extend({
       startTime: clockTime.nullable(),
       timeZone: z.enum(TIME_ZONES, "Choose a time zone"),
@@ -117,7 +113,7 @@ const editedDetails = (savedDate: string | null) =>
       details.weddingDate ? details : { ...details, startTime: null },
     );
 
-const createWeddingInput = weddingDetails().extend({
+const createWeddingInput = weddingDetails(HOME_TIME_ZONE).extend({
   // Chosen by the browser, so sending the same form again can't make a second wedding.
   // That matters because a wedding can't be deleted.
   weddingId: objectId,
@@ -234,23 +230,32 @@ const holding = (
  * `opened` holds the details the form started from. If someone else has changed them
  * since, nothing is saved and this throws `CONFLICT`. It compares the details, not
  * `updatedAt`, so changes elsewhere in the wedding don't get in the way.
+ *
+ * The app calls this through the events module, which keeps the Wedding event right.
  */
 export async function updateWedding(
   userId: ObjectId,
   weddingId: ObjectId,
   input: unknown,
+  transaction?: ClientSession,
 ): Promise<void> {
   const access = await requirePermission(userId, weddingId, "wedding");
   const { opened } = parseInput(openedDetails, input);
-  const details = parseInput(editedDetails(opened.weddingDate), input);
-  const { matchedCount } = await weddings().updateOne(holding(access.weddingId, opened), {
-    $set: { ...details, updatedAt: new Date() },
-  });
+  // The date follows the time zone being saved. A wrong one gets its own message below.
+  const chosen = z.object({ timeZone: z.enum(TIME_ZONES) }).safeParse(input);
+  const timeZone = chosen.data?.timeZone ?? opened.timeZone;
+  const details = parseInput(editedDetails(timeZone, opened.weddingDate), input);
+  const { matchedCount } = await weddings().updateOne(
+    holding(access.weddingId, opened),
+    { $set: { ...details, updatedAt: new Date() } },
+    { session: transaction },
+  );
   if (matchedCount > 0) return;
 
   // The same form can arrive again when the first answer got lost on the way back.
   const alreadySaved = await weddings().findOne(holding(access.weddingId, details), {
     projection: { _id: 1 },
+    session: transaction,
   });
   if (!alreadySaved) {
     throw new AppError(
@@ -258,6 +263,39 @@ export async function updateWedding(
       "Someone else changed these details. Nothing was saved.",
     );
   }
+}
+
+/** The details that the Wedding event shows and changes too. They are saved only here. */
+export type SharedDetails = Pick<
+  WeddingDetails,
+  "weddingDate" | "startTime" | "venue" | "mapUrl"
+>;
+
+/** For the events module, which checks permission first. */
+export async function readSharedDetails(
+  weddingId: ObjectId,
+  transaction?: ClientSession,
+): Promise<SharedDetails & Pick<Wedding, "timeZone">> {
+  const record = await weddings().findOne(
+    { _id: weddingId },
+    { projection: SHOWN, session: transaction },
+  );
+  if (!record) throw new AppError("NOT_FOUND", "We couldn’t find that wedding.");
+  const { weddingDate, startTime, venue, mapUrl, timeZone } = toWedding(record);
+  return { weddingDate, startTime, venue, mapUrl, timeZone };
+}
+
+/** For the events module. Compare the saved details in the same transaction first. */
+export async function saveSharedDetails(
+  weddingId: ObjectId,
+  { weddingDate, startTime, venue, mapUrl }: SharedDetails,
+  transaction: ClientSession,
+): Promise<void> {
+  await weddings().updateOne(
+    { _id: weddingId },
+    { $set: { weddingDate, startTime, venue, mapUrl, updatedAt: new Date() } },
+    { session: transaction },
+  );
 }
 
 /** The weddings this person belongs to, newest first. */

@@ -5,9 +5,13 @@ import {
   isCalendarDay,
   isClockTime,
   isIndianDateTime,
+  latestWeddingDay,
+  todayIn,
+  WEDDING_YEARS_AHEAD,
 } from "./dates";
 import { readMapLink } from "./map-links";
 import { AppError } from "./result";
+import type { TimeZone } from "./time-zones";
 import { hasVisibleText } from "./visible-text";
 
 /** Required text: trimmed, not empty, and never longer than `max`. */
@@ -35,6 +39,21 @@ export const paise = z.int("Enter a valid amount").positive("Enter an amount abo
 export const calendarDay = z
   .string("Enter a valid date")
   .refine(isCalendarDay, "Enter a valid date");
+
+/**
+ * A day from today, where the wedding is, up to a few years ahead. `savedDay` may stay as it is after it has
+ * passed, so the other details can still be corrected.
+ */
+export const upcomingDay = (timeZone: TimeZone, savedDay: string | null = null) =>
+  calendarDay
+    .refine(
+      (day) => day >= todayIn(timeZone) || day === savedDay,
+      "Choose today or a later date",
+    )
+    .refine(
+      (day) => day <= latestWeddingDay(todayIn(timeZone)),
+      `Choose a date within the next ${WEDDING_YEARS_AHEAD} years`,
+    );
 
 /** A time such as `17:30`, kept as text. */
 export const clockTime = z

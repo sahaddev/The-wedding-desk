@@ -65,6 +65,26 @@ const shapes = {
   switch: <path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
+  add: <path d="M12 5v14M5 12h14" />,
+  next: <path d="m9.5 6 6 6-6 6" />,
+  back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  place: (
+    <>
+      <path d="M12 20.5c-4-4-6.5-7-6.5-10.2a6.5 6.5 0 0 1 13 0c0 3.2-2.5 6.2-6.5 10.2Z" />
+      <circle cx="12" cy="10.2" r="2.2" />
+    </>
+  ),
+  notes: <path d="M5 7h14M5 12h14M5 17h8" />,
+  open: (
+    <path d="M13.5 5H19v5.5M19 5l-8 8M10 6H6.5A1.5 1.5 0 0 0 5 7.5v10A1.5 1.5 0 0 0 6.5 19h10a1.5 1.5 0 0 0 1.5-1.5V14" />
+  ),
+  edit: <path d="M5 19l1-4L16.5 4.5l3 3L9 18z" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof shapes;

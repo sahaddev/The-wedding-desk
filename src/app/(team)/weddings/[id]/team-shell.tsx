@@ -16,12 +16,16 @@ const ROLE_NAMES: Record<Role, string> = {
   manager: "Manager",
 };
 
+type Section = "dashboard" | "events";
+
 type MenuProps = {
   dashboard: Dashboard;
   weddings: Wedding[];
   userName: string;
-  /** False on a page that the dashboard leads to, such as editing. */
-  onDashboard?: boolean;
+  /** The menu item to highlight. */
+  section?: Section;
+  /** True on a page that the menu item leads to, such as editing. */
+  isInner?: boolean;
 };
 
 /** The side menu around a wedding's team pages. On phones it opens with a button. */
@@ -49,7 +53,13 @@ export function TeamShell({ children, ...menu }: MenuProps & { children: ReactNo
   );
 }
 
-function Menu({ dashboard, weddings, userName, onDashboard = true }: MenuProps) {
+function Menu({
+  dashboard,
+  weddings,
+  userName,
+  section = "dashboard",
+  isInner = false,
+}: MenuProps) {
   const { wedding, role, seesExpenses, seesTeam } = dashboard;
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto px-4 py-6">
@@ -66,18 +76,18 @@ function Menu({ dashboard, weddings, userName, onDashboard = true }: MenuProps) 
 
       <nav aria-label="Wedding">
         <ul className="space-y-1">
-          <li>
-            <Link
-              href={`/weddings/${wedding.id}`}
-              prefetch={false}
-              aria-current={onDashboard ? "page" : "true"}
-              className="bg-card text-heading flex min-h-12 items-center gap-3 rounded-lg px-3 text-[15px] font-semibold lg:min-h-10"
-            >
-              <Icon name="dashboard" />
-              Dashboard
-            </Link>
-          </li>
-          <NotOpenYet icon="events" label="Events" />
+          <MenuLink
+            href={`/weddings/${wedding.id}`}
+            icon="dashboard"
+            label="Dashboard"
+            current={section === "dashboard" && (isInner ? "true" : "page")}
+          />
+          <MenuLink
+            href={`/weddings/${wedding.id}/events`}
+            icon="events"
+            label="Events"
+            current={section === "events" && (isInner ? "true" : "page")}
+          />
           <NotOpenYet icon="tasks" label="Tasks" />
           <NotOpenYet icon="invitations" label="Invitations" />
           <NotOpenYet icon="photos" label="Photos" />
@@ -144,6 +154,36 @@ function WeddingSwitcher({
         ))}
       </ul>
     </details>
+  );
+}
+
+function MenuLink({
+  href,
+  icon,
+  label,
+  current,
+}: {
+  href: string;
+  icon: IconName;
+  label: string;
+  current: false | "page" | "true";
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        prefetch={false}
+        aria-current={current || undefined}
+        className={`text-heading flex min-h-12 items-center gap-3 rounded-lg px-3 lg:min-h-10 ${
+          current
+            ? "bg-card text-[15px] font-semibold"
+            : "hover:bg-chip text-sm font-medium transition-colors"
+        }`}
+      >
+        <Icon name={icon} />
+        {label}
+      </Link>
+    </li>
   );
 }
 

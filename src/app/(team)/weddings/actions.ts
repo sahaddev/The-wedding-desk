@@ -6,12 +6,8 @@ import { AppError, type Result, toResult } from "@/lib/result";
 import { parseInput } from "@/lib/validation";
 import { getCurrentUser } from "@/modules/auth/current-user";
 import type { User } from "@/modules/auth/accounts";
-import {
-  createWedding,
-  getWedding,
-  updateWedding,
-  type Wedding,
-} from "@/modules/weddings/weddings";
+import { updateWeddingAndEvent } from "@/modules/events/events";
+import { createWedding, getWedding, type Wedding } from "@/modules/weddings/weddings";
 
 export async function createWeddingAction(
   input: unknown,
@@ -25,11 +21,13 @@ export async function createWeddingAction(
 export async function updateWeddingAction(
   weddingId: unknown,
   input: unknown,
-): Promise<Result<void>> {
+): Promise<Result<{ clearedEndTime: boolean }>> {
   return toResult(async () => {
     const user = await loggedInUser();
-    await updateWedding(user.id, parseInput(objectId, weddingId), input);
+    const id = parseInput(objectId, weddingId);
+    const saved = await updateWeddingAndEvent(user.id, id, input);
     refresh(); // so the Back button doesn't show the details from before
+    return saved;
   });
 }
 

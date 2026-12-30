@@ -5,6 +5,7 @@ import { Field, FieldError, FieldLabel, inputClass } from "@/app/(auth)/form-par
 import { cardClass } from "@/app/_home/ui";
 import { describeZone, TIME_ZONES } from "@/lib/time-zones";
 import type { WeddingDetails } from "@/modules/weddings/weddings";
+import { describedBy, type FieldProps, TextAreaField, TimeField } from "../../fields";
 import { DayField, type Mistakes } from "../../new/step-fields";
 import type { DetailName } from "./details";
 
@@ -17,12 +18,15 @@ export function EditFields({
   edited,
   mistakes,
   today,
+  startNote,
 }: {
   start: WeddingDetails;
   typed: WeddingDetails;
   edited: ReadonlySet<DetailName>;
   mistakes: Mistakes;
   today: string;
+  /** Shown under the start time. */
+  startNote: string | false;
 }) {
   const undecided = typed.weddingDate === null;
   const shared = (name: DetailName) => ({
@@ -65,7 +69,12 @@ export function EditFields({
           error={mistakes.weddingDate}
         />
         <div className={pairClass}>
-          <TimeField {...shared("startTime")} disabled={undecided} />
+          <TimeField
+            {...shared("startTime")}
+            label="Start time"
+            disabled={undecided}
+            note={startNote}
+          />
           <ZoneField {...shared("timeZone")} day={typed.weddingDate || today} />
         </div>
       </Group>
@@ -89,7 +98,12 @@ export function EditFields({
             optional
           />
         </div>
-        <AddressField {...shared("address")} />
+        <TextAreaField
+          {...shared("address")}
+          label="Full address"
+          rows={2}
+          placeholder="Street, landmark, postal code"
+        />
         <Field
           {...shared("mapUrl")}
           type="url"
@@ -109,36 +123,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="text-heading font-serif text-2xl leading-8">{title}</h2>
       {children}
     </section>
-  );
-}
-
-type FieldProps = { name: DetailName; initial: string; edited: boolean; error?: string };
-
-const describedBy = ({ name, error }: FieldProps) => ({
-  id: name,
-  name,
-  "aria-invalid": error ? true : undefined,
-  "aria-describedby": error ? `${name}-note` : undefined,
-});
-
-function TimeField({ disabled, ...field }: FieldProps & { disabled: boolean }) {
-  const { name, edited, error } = field;
-  const [time, setTime] = useState(field.initial);
-  return (
-    <div>
-      <FieldLabel name={name} edited={edited} disabled={disabled} optional>
-        Start time
-      </FieldLabel>
-      <input
-        {...describedBy(field)}
-        type="time"
-        value={disabled ? "" : time}
-        onChange={(event) => setTime(event.target.value)}
-        disabled={disabled}
-        className={`${inputClass(Boolean(error), edited)} disabled:bg-chip disabled:text-placeholder min-h-12.5 appearance-none pr-4 disabled:cursor-not-allowed short:min-h-10.5`}
-      />
-      {error && <FieldError id={`${name}-note`}>{error}</FieldError>}
-    </div>
   );
 }
 
@@ -176,28 +160,6 @@ function ZoneField({ day, ...field }: FieldProps & { day: string }) {
           <path d="m6 9 6 6 6-6" />
         </svg>
       </div>
-      {error && <FieldError id={`${name}-note`}>{error}</FieldError>}
-    </div>
-  );
-}
-
-function AddressField(field: FieldProps) {
-  const { name, edited, error } = field;
-  const [address, setAddress] = useState(field.initial);
-  return (
-    <div>
-      <FieldLabel name={name} edited={edited} optional>
-        Full address
-      </FieldLabel>
-      <textarea
-        {...describedBy(field)}
-        rows={2}
-        value={address}
-        onChange={(event) => setAddress(event.target.value)}
-        placeholder="Street, landmark, postal code"
-        autoComplete="off"
-        className={`${inputClass(Boolean(error), edited)} block resize-none pr-4`}
-      />
       {error && <FieldError id={`${name}-note`}>{error}</FieldError>}
     </div>
   );

@@ -41,6 +41,10 @@ export function zoneLetters(zone: TimeZone, day: string): string {
   return offsetInMinutes(zone, day) > winter ? summerLetters : letters;
 }
 
+/** `India (IST)`, as it is on that day. */
+export const namePlace = (zone: TimeZone, day: string) =>
+  `${ZONES[zone][0]} (${zoneLetters(zone, day)})`;
+
 /** `India (IST, GMT+5:30)`, as it is on that day. */
 export function describeZone(zone: TimeZone, day: string): string {
   return `${ZONES[zone][0]} (${zoneLetters(zone, day)}, ${offset(zone, day)})`;

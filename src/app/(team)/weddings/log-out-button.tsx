@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { logOutAction } from "@/app/(auth)/actions";
+import { LEAVES_PAGE } from "./unsaved-guard";
 
 const looks = {
   button:
@@ -13,7 +14,11 @@ const looks = {
 export function LogOutButton({ look = "button" }: { look?: keyof typeof looks }) {
   const [result, action, pending] = useActionState(logOutAction, null);
   return (
-    <form action={action} className="flex items-center justify-center gap-4">
+    <form
+      action={action}
+      {...LEAVES_PAGE}
+      className="flex items-center justify-center gap-4"
+    >
       {result?.ok === false && (
         <p role="alert" className="text-error-deep text-sm">
           {result.error.message}

@@ -55,6 +55,14 @@ export function formatDay(day: string): string {
   return longDay.format(new Date(`${day}T00:00:00Z`));
 }
 
+const shortMonth = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
+
+/** `2027-02-14` becomes `Feb` and `14`. */
+export function formatShortDay(day: string): [month: string, date: string] {
+  const date = new Date(`${day}T00:00:00Z`);
+  return [shortMonth.format(date), String(date.getUTCDate())];
+}
+
 const weekday = new Intl.DateTimeFormat("en-IN", { weekday: "long", timeZone: "UTC" });
 
 /** `2027-02-14` becomes `Sunday, 14 February 2027`. */
@@ -71,17 +79,41 @@ export function formatClockTime(time: string): string {
   return `${hour % 12 || 12}${time.slice(2)} ${hour < 12 ? "AM" : "PM"}`;
 }
 
-/** Today where the wedding is, like `2027-02-14`. */
-function todayIn(timeZone: TimeZone, now: Date): string {
+/**
+ * `6:00 PM to 10:00 PM`, `6:00 PM` without an end, or `null` without a start. An end
+ * after midnight adds `(next day)`. The zone's letters, like `IST`, are optional.
+ */
+export function formatTimes(
+  start: string | null,
+  end: string | null,
+  zone?: string,
+): string | null {
+  if (!start) return null;
+  const times = end
+    ? `${formatClockTime(start)} to ${formatClockTime(end)}`
+    : formatClockTime(start);
+  return [times, zone, end && end < start && "(next\u00A0day)"].filter(Boolean).join(" ");
+}
+
+/** The date and time where the wedding is, like `2027-02-14T17:30`. */
+export function nowIn(timeZone: TimeZone, now = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
   }).formatToParts(now);
   const read = (type: string) => parts.find((part) => part.type === type)?.value;
-  return `${read("year")}-${read("month")}-${read("day")}`;
+  const day = `${read("year")}-${read("month")}-${read("day")}`;
+  return `${day}T${read("hour")}:${read("minute")}`;
 }
+
+/** Today where the wedding is, like `2027-02-14`. */
+export const todayIn = (timeZone: TimeZone, now = new Date()) =>
+  nowIn(timeZone, now).slice(0, 10);
 
 /**
  * `46 days to go`, or `null` once the day has passed. Days change at midnight where the

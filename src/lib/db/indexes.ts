@@ -6,7 +6,10 @@ const unique = { unique: true };
 const deleteAtExpiry = { expireAfterSeconds: 0 };
 const NINETY_DAYS_IN_SECONDS = 7_776_000;
 
-/** The 14 collections and 30 indexes in docs/DATABASE_DESIGN.md. */
+/**
+ * The 14 collections and 30 indexes in docs/DATABASE_DESIGN.md. Events have a `day`
+ * there instead of `startsAt`, as docs/decisions.md explains.
+ */
 export const INDEXES = {
   // Accounts
   users: [[{ email: 1 }, unique]],
@@ -36,11 +39,7 @@ export const INDEXES = {
   ],
 
   // Planning
-  events: [
-    [{ weddingId: 1, startsAt: 1 }],
-    [{ startsAt: 1 }],
-    [{ uploadToken: 1 }, unique],
-  ],
+  events: [[{ weddingId: 1, day: 1 }], [{ day: 1 }], [{ uploadToken: 1 }, unique]],
   tasks: [[{ weddingId: 1, status: 1, dueDate: 1 }]],
   expenses: [[{ weddingId: 1, date: -1 }]],
   vendors: [[{ weddingId: 1, category: 1 }]],

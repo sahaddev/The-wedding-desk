@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Arch, ButtonLink, cardClass } from "@/app/_home/ui";
-import { countdown, formatDay } from "@/lib/dates";
+import { countdown, formatDay, formatShortDay } from "@/lib/dates";
 import { requireUser } from "@/modules/auth/current-user";
+import type { WeddingEvent } from "@/modules/events/types";
 import { getMyWeddings, type Wedding } from "@/modules/weddings/weddings";
+import { CheckNotices } from "./check-notices";
 import { Icon, type IconName } from "./icons";
-import { loadDashboard } from "./load-wedding";
+import { TimeAndVenue } from "./events/event-line";
+import { loadDashboard, loadEvents, loadUpcomingEvents } from "./load-wedding";
 import { TeamShell } from "./team-shell";
 
 export const metadata: Metadata = {
@@ -14,18 +17,27 @@ export const metadata: Metadata = {
 };
 
 /**
- * Only the wedding's own details are real so far. The other cards say what will appear
+ * Only the wedding's own details and its events are real so far. The other cards say what will appear
  * there, without figures, until their features are built.
  */
-export default async function DashboardPage({ params }: PageProps<"/weddings/[id]">) {
+export default async function DashboardPage({
+  params,
+  searchParams,
+}: PageProps<"/weddings/[id]">) {
   const user = await requireUser();
   const dashboard = await loadDashboard(params);
-  const weddings = await getMyWeddings(user.id);
+  const [weddings, events, { check }] = await Promise.all([
+    getMyWeddings(user.id),
+    loadUpcomingEvents(params),
+    searchParams,
+  ]);
+  const allEvents = check ? await loadEvents(params) : [];
   const { id, brideName, groomName, weddingDate, city } = dashboard.wedding;
   const editPage = `/weddings/${id}/edit`;
   return (
     <TeamShell dashboard={dashboard} weddings={weddings} userName={user.name}>
       <main className="mx-auto max-w-280 px-4 pt-3 pb-12 md:px-8 lg:py-10">
+        <CheckNotices check={check} wedding={dashboard.wedding} events={allEvents} />
         <div className="flex flex-col items-start gap-4 md:flex-row md:items-end md:justify-between md:gap-6">
           <div>
             <h1 className="text-heading font-serif text-[32px] leading-10 text-balance wrap-anywhere lg:text-[44px] lg:leading-[52px]">
@@ -52,15 +64,7 @@ export default async function DashboardPage({ params }: PageProps<"/weddings/[id
         </div>
 
         <div className="mt-6 grid gap-6 xl:grid-cols-12">
-          <Panel
-            title="Upcoming events"
-            icon="events"
-            heading="Every celebration, in order"
-            className="xl:col-span-5"
-          >
-            Haldi, Mehndi, Sangeet, the wedding and the reception will appear here, each
-            with its time and place.
-          </Panel>
+          <UpcomingEvents {...events} eventsPage={`/weddings/${id}/events`} />
           <Panel
             title="Tasks"
             icon="tasks"
@@ -131,24 +135,99 @@ function SummaryCard({ title }: { title: string }) {
   );
 }
 
+function UpcomingEvents({
+  upcoming,
+  hasEvents,
+  eventsPage,
+}: {
+  upcoming: WeddingEvent[];
+  hasEvents: boolean;
+  eventsPage: string;
+}) {
+  if (upcoming.length === 0) {
+    return (
+      <Panel
+        title="Upcoming events"
+        icon="events"
+        heading={hasEvents ? "Every celebration is over" : "Every celebration, in order"}
+        className="xl:col-span-5"
+        link={{ href: eventsPage, label: hasEvents ? "See all" : "Add an event" }}
+      >
+        {hasEvents
+          ? "You can still look back at each one."
+          : "Add Haldi, Mehndi, Sangeet, the wedding and the reception, or your own."}
+      </Panel>
+    );
+  }
+  return (
+    <section className={`${cardClass} p-5 md:p-8 xl:col-span-5`}>
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-heading text-xl font-semibold">Upcoming events</h2>
+        <Link
+          href={eventsPage}
+          prefetch={false}
+          className="text-main hover:text-heading -my-2 -mr-1 flex items-center gap-1 px-1 py-2 text-[15px] font-semibold"
+        >
+          See all
+          <Icon name="next" className="size-4" />
+        </Link>
+      </div>
+      <ul className="divide-line/60 mt-3 divide-y">
+        {upcoming.map((event) => (
+          <li key={event.id}>
+            <Link
+              href={`${eventsPage}/${event.id}`}
+              prefetch={false}
+              className="group flex items-center gap-4 py-4"
+            >
+              <DayArch event={event} />
+              <div className="min-w-0">
+                <h3 className="text-heading text-lg leading-7 font-semibold wrap-anywhere group-hover:underline">
+                  {event.name}
+                </h3>
+                <TimeAndVenue event={event} />
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function DayArch({ event: { day, type } }: { event: WeddingEvent }) {
+  const [month, date] = day ? formatShortDay(day) : ["Day", "?"];
+  return (
+    <span
+      className={`flex h-16 w-14 shrink-0 flex-col items-center justify-end rounded-t-full border pb-1.5 ${type === "wedding" ? "border-gold bg-gold-light/60" : "border-line bg-section"}`}
+    >
+      <span className="text-bronze text-xs leading-4 font-medium">{month}</span>
+      <span className="text-heading font-serif text-xl leading-6">{date}</span>
+    </span>
+  );
+}
+
 function Panel({
   title,
   icon,
   heading,
   className,
+  link,
   children,
 }: {
   title: string;
   icon: IconName;
   heading: string;
   className: string;
+  /** Where to go, once the feature works. */
+  link?: { href: string; label: string };
   children: string;
 }) {
   return (
     <section className={`${cardClass} p-5 md:p-8 ${className}`}>
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-heading text-xl font-semibold">{title}</h2>
-        <span className="text-bronze text-sm">Opening soon</span>
+        {!link && <span className="text-bronze text-sm">Opening soon</span>}
       </div>
       <div className="flex flex-col items-center py-8 text-center">
         <span className="border-bronze/40 bg-section text-bronze flex h-20 w-16 items-center justify-center rounded-t-full border">
@@ -160,6 +239,13 @@ function Panel({
         <p className="text-muted mt-2 max-w-md text-sm leading-[22px] text-balance">
           {children}
         </p>
+        {link && (
+          <div className="mt-5">
+            <ButtonLink href={link.href} look="compact">
+              {link.label}
+            </ButtonLink>
+          </div>
+        )}
       </div>
     </section>
   );

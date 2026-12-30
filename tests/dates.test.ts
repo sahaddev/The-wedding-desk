@@ -4,8 +4,10 @@ import {
   formatClockTime,
   formatDay,
   formatDayWithWeekday,
+  formatTimes,
   indianToday,
   latestWeddingDay,
+  nowIn,
 } from "@/lib/dates";
 import { describeZone, zoneLetters } from "@/lib/time-zones";
 
@@ -46,6 +48,23 @@ describe("weddings outside India", () => {
     );
     expect(countdown("2027-02-14", "Europe/London", EARLY_IN_INDIA)).toBe("1 day to go");
     expect(countdown("2027-02-13", "Pacific/Auckland", EARLY_IN_INDIA)).toBeNull();
+  });
+
+  it("knows the time where the wedding is, also at midnight", () => {
+    expect(nowIn("Asia/Kolkata", EARLY_IN_INDIA)).toBe("2027-02-14T05:00");
+    expect(nowIn("Europe/London", new Date("2027-02-14T00:00:00Z"))).toBe(
+      "2027-02-14T00:00",
+    );
+  });
+
+  it("says when an event ends the next day", () => {
+    expect(formatTimes("18:00", "22:00")).toBe("6:00 PM to 10:00 PM");
+    expect(formatTimes("18:00", "01:00")).toBe("6:00 PM to 1:00 AM (next\u00A0day)");
+    expect(formatTimes("18:00", "01:00", "IST")).toBe(
+      "6:00 PM to 1:00 AM IST (next\u00A0day)",
+    );
+    expect(formatTimes("18:00", null, "IST")).toBe("6:00 PM IST");
+    expect(formatTimes(null, null, "IST")).toBeNull();
   });
 
   it("follows summer time, on both sides of the equator", () => {

@@ -14,6 +14,7 @@ import type { ActionError } from "@/lib/result";
 import { createWeddingAction } from "../actions";
 import { findEmpty, readDetails, readField } from "../answers";
 import { LogOutButton } from "../log-out-button";
+import { newId } from "../new-id";
 import { send } from "../send";
 import { StepArt } from "./step-art";
 import {
@@ -167,10 +168,4 @@ export function Onboarding({ today }: { today: string }) {
       </div>
     </main>
   );
-}
-
-/** Kept for this form, so sending it twice still creates one wedding. */
-function newId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(12));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

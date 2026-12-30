@@ -8,6 +8,7 @@ const database = createTestDatabase();
 const addressAtTopOfFile = process.env.MONGODB_URI;
 
 // Written out from docs/DATABASE_DESIGN.md, so a change to the code can't change it.
+// Events use `day` instead of `startsAt`, from docs/decisions.md.
 const DESIGNED = [
   'users {"email":1} unique',
   'sessions {"tokenHash":1} unique',
@@ -20,8 +21,8 @@ const DESIGNED = [
   'memberships {"userId":1}',
   'memberships {"weddingId":1} unique only={"roles":"bride"}',
   'memberships {"weddingId":1} unique only={"roles":"groom"}',
-  'events {"weddingId":1,"startsAt":1}',
-  'events {"startsAt":1}',
+  'events {"weddingId":1,"day":1}',
+  'events {"day":1}',
   'events {"uploadToken":1} unique',
   'tasks {"weddingId":1,"status":1,"dueDate":1}',
   'expenses {"weddingId":1,"date":-1}',

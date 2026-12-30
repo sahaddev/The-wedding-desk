@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Field, FieldError, FieldLabel, inputClass } from "@/app/(auth)/form-parts";
-import { formatDay, isCalendarDay, latestWeddingDay } from "@/lib/dates";
+import { Field, FieldError } from "@/app/(auth)/form-parts";
+import { DateField } from "../fields";
 
 export type Mistakes = Record<string, string>;
 
@@ -121,6 +121,8 @@ export function DayField({
   return (
     <div>
       <DateField
+        name="weddingDate"
+        label="Wedding date"
         today={today}
         initial={saved ?? ""}
         edited={edited}
@@ -137,57 +139,6 @@ export function DayField({
         />
         We haven&apos;t decided yet
       </label>
-    </div>
-  );
-}
-
-/**
- * The browser's own date picker. Browsers write dates in different orders, so 5 June can
- * look like 6 May. Except while the field is in use, the date is spelled out over it.
- */
-function DateField({
-  today,
-  initial,
-  edited,
-  disabled,
-  error,
-}: {
-  today: string;
-  initial: string;
-  edited?: boolean;
-  disabled: boolean;
-  error?: string;
-}) {
-  const [day, setDay] = useState(initial);
-  const shownDay = !disabled && isCalendarDay(day) ? formatDay(day) : null;
-  return (
-    <div>
-      <FieldLabel name="weddingDate" edited={edited} disabled={disabled}>
-        Wedding date
-      </FieldLabel>
-      <div className="relative">
-        <input
-          id="weddingDate"
-          name="weddingDate"
-          type="date"
-          min={today}
-          max={latestWeddingDay(today)}
-          value={day}
-          onChange={(event) => setDay(event.target.value)}
-          disabled={disabled}
-          required
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "weddingDate-note" : undefined}
-          className={`${inputClass(Boolean(error), edited)} peer disabled:bg-chip min-h-12.5 appearance-none pr-4 disabled:cursor-not-allowed short:min-h-10.5`}
-        />
-        <span
-          aria-hidden
-          className={`pointer-events-none absolute inset-y-px right-12 left-px flex items-center rounded-l-lg pl-4 peer-focus:hidden ${disabled ? "bg-chip" : "bg-card"} ${shownDay ? "text-body" : "text-placeholder"}`}
-        >
-          {shownDay ?? "Select a date"}
-        </span>
-      </div>
-      {error && <FieldError id="weddingDate-note">{error}</FieldError>}
     </div>
   );
 }
