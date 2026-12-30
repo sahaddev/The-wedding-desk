@@ -25,6 +25,8 @@ Where a decision here differs from the PRD, system design, database design or AP
 - **Wrong bride or groom email:** can be corrected until that person sets up their login.
 - **Managers and the team list:** managers get only the names and IDs of team members, for assigning tasks.
 - **Verify link:** there is a verify page and a way to resend the link.
+- **Wrong passwords (30 Dec 2026):** 5 failures per email in 15 minutes, then that email waits until the 15 minutes are over.
+- **Limits per internet address (30 Dec 2026):** 20 sign-up attempts an hour. Wrong logins are limited per address too, as well as per email.
 - **Unverified accounts:** one that is added to a wedding gets a setup link, and its old password stops working.
 
 ## Photos and storage

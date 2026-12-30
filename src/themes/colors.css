@@ -13,6 +13,10 @@
   --color-bronze: #775a1b;
   --color-gold: #e8c178;
   --color-gold-light: #ffdea6;
+  --color-placeholder: #707974;
+  --color-error: #ba1a1a;
+  --color-error-light: #ffdad6;
+  --color-error-deep: #93000a;
   --color-mint: #82baa5;
   --color-mint-light: #b5efd8;
   --shadow-soft: 0 12px 32px -8px rgb(14 75 59 / 0.06);

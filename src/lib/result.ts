@@ -72,7 +72,7 @@ export function toResponse<T>(result: Result<T>): Response {
  * tokens. The type, code and code location are enough to find the cause. Settings
  * errors are the exception: their message only names the settings.
  */
-function logUnexpected(error: unknown): void {
+export function logUnexpected(error: unknown): void {
   if (!(error instanceof Error)) {
     console.error("Unexpected error", { type: typeof error });
     return;

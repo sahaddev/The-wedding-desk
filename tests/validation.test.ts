@@ -103,6 +103,38 @@ describe("formatPaise", () => {
   });
 });
 
+describe("invisible characters", () => {
+  const invisible = [
+    ["zero-width spaces", "\u200B\u200B"],
+    ["joiners", "\u200C\u200D"],
+    ["byte order mark and word joiner", "\uFEFF\u2060"],
+    ["soft hyphen", "\u00AD"],
+    ["direction marks", "\u200E\u202E"],
+    ["Hangul filler", "\u3164"],
+    ["blank Braille pattern", "\u2800"],
+    ["a mix with ordinary spaces", " \u200B \u200B "],
+  ];
+
+  it.each(invisible)("counts %s as empty", (_, value) => {
+    expect(accepts(text(50), value)).toBe(false);
+    expect(optionalText(50).parse(value)).toBeNull();
+  });
+
+  it("keeps names whole, including joiners that Indian scripts need", () => {
+    for (const name of [
+      "Priya Sharma",
+      "\u0D28\u0D3E\u0D30\u0D3E\u0D2F\u0D23\u0D28\u0D4D\u200D", // Malayalam, ends in a joiner
+      "\u0930\u0915\u094D\u200D\u0937\u093E", // Hindi, joiner inside
+      "\u0645\u06CC\u200C\u0646\u0627", // Urdu letters with a non-joiner
+      "\u{1F469}\u200D\u2764\uFE0F\u200D\u{1F468}", // emoji joined together
+      "7",
+    ]) {
+      expect(text(50).parse(name)).toBe(name);
+      expect(optionalText(50).parse(name)).toBe(name);
+    }
+  });
+});
+
 describe("getEnv", () => {
   const APP_URL = "http://localhost:3000";
 
@@ -117,6 +149,18 @@ describe("getEnv", () => {
   it("accepts an address with a database name", () => {
     const MONGODB_URI = "mongodb+srv://u:p@cluster.example.mongodb.net/wedding_desk?w=1";
     expect(getEnv({ MONGODB_URI, APP_URL }).MONGODB_URI).toBe(MONGODB_URI);
+  });
+
+  it("requires https in production, except on this computer", () => {
+    const MONGODB_URI = "mongodb://127.0.0.1:27018/wedding_desk_dev";
+    const read = (url: string, NODE_ENV: string) =>
+      getEnv({ MONGODB_URI, APP_URL: url, NODE_ENV });
+    expect(() => read("http://example.com", "production")).toThrow("https://");
+    expect(() => read("http://localhost.example.com", "production")).toThrow("https://");
+    for (const url of ["https://example.com", "HTTPS://example.com", APP_URL]) {
+      expect(() => read(url, "production")).not.toThrow();
+    }
+    expect(() => read("http://example.com", "development")).not.toThrow();
   });
 
   it("names a wrong setting without showing its value", () => {

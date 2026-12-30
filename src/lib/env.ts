@@ -16,6 +16,14 @@ export class SettingsError extends Error {
   override name = "SettingsError";
 }
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Without https, the login cookie could be read on its way to the browser. */
+function isUnsafeAddress(appUrl: string, nodeEnv: string | undefined): boolean {
+  const { protocol, hostname } = new URL(appUrl);
+  return nodeEnv === "production" && protocol !== "https:" && !LOCAL_HOSTS.has(hostname);
+}
+
 /** Reads settings when they are first needed, so a build works without them. */
 export function getEnv(source: Record<string, string | undefined> = process.env): Env {
   const parsed = envSchema.safeParse(source);
@@ -25,6 +33,9 @@ export function getEnv(source: Record<string, string | undefined> = process.env)
     throw new SettingsError(
       `Missing or invalid settings: ${names.join(", ")}. See .env.example.`,
     );
+  }
+  if (isUnsafeAddress(parsed.data.APP_URL, source.NODE_ENV)) {
+    throw new SettingsError("APP_URL must start with https:// in production.");
   }
   return parsed.data;
 }

@@ -5,6 +5,22 @@ type Purpose = "development" | "test";
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 
 /**
+ * Lets the index script reach a production database, but only when the person typed
+ * that database's exact name. A setting left over from other work then can't decide.
+ */
+export function assertConfirmedDatabase(
+  uri: string,
+  typedName: string | undefined,
+): void {
+  const { dbName } = new MongoClient(uri).options;
+  if (!typedName || typedName !== dbName) {
+    throw new Error(
+      "Refused: type the exact name of the database that MONGODB_URI points to.",
+    );
+  }
+}
+
+/**
  * Stops scripts and tests from touching a production database. It allows only names
  * that are clearly safe, so an unexpected name is refused instead of trusted.
  */
