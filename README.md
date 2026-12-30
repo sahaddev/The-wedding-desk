@@ -48,7 +48,22 @@ npm run check
 
 This checks types, lint, formatting and tests, then builds the app. `npm run format` fixes formatting.
 
-Tests use temporary local databases and ignore `MONGODB_URI`. The index script refuses any database whose name doesn't end in `_dev` or `_test`.
+Tests use temporary local databases and ignore `MONGODB_URI`. `npm run db:indexes` refuses any database whose name doesn't end in `_dev` or `_test`.
+
+## Before going online
+
+Create the indexes in the production database **before the first deploy**, and again whenever they change. Without them, two accounts could share one email, and old logins would never be deleted.
+
+1. Put the production connection string in a file named `.env.atlas`, as `MONGODB_URI=...`. Git ignores it. The app doesn't read it.
+2. Run this with the exact name of the production database:
+
+   ```bash
+   npm run db:indexes:production -- your_database_name
+   ```
+
+3. Check that it says the indexes are ready, then delete `.env.atlas`.
+
+Also set `APP_URL` to the site's `https://` address. In production the app refuses any other kind.
 
 ## Documents
 

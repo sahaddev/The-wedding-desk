@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "../themes/colors.css";
 
+/* A computer window too short for the roomy spacing, as on most laptops. */
+@custom-variant short (@media (width >= 64rem) and (height < 58rem));
+
 @theme inline {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-noto-serif), ui-serif, Georgia, serif;

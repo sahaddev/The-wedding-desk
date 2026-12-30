@@ -25,7 +25,50 @@ Where a decision here differs from the PRD, system design, database design or AP
 - **Wrong bride or groom email:** can be corrected until that person sets up their login.
 - **Managers and the team list:** managers get only the names and IDs of team members, for assigning tasks.
 - **Verify link:** there is a verify page and a way to resend the link.
+- **Wrong passwords (30 Dec 2026):** 5 failures per email in 15 minutes, then that email waits until the 15 minutes are over.
+- **Limits per internet address (30 Dec 2026):** 20 sign-up attempts an hour. Wrong logins are limited per address too, as well as per email.
 - **Unverified accounts:** one that is added to a wedding gets a setup link, and its old password stops working.
+
+## Creating a wedding
+
+- **Undecided date (30 Dec 2026):** the wedding date can be left as "We haven't decided yet". The countdown stays hidden until there is a date.
+- **Date limit (30 Dec 2026):** a wedding date can be a few years ahead at most, so a mistyped year is refused. It is set to 5 years for now, in `src/lib/dates.ts`.
+- **Editing details (30 Dec 2026):** the names, date and city can be edited after onboarding, by the whole team. So can an optional start time, venue, address and Google Maps link, and the time zone, which is India unless changed.
+- **Weddings outside India (30 Dec 2026):** the countdown changes at midnight where the wedding is. The limits on the date (today or later, up to 5 years ahead) follow the day there too, for the wedding and its events. At first they followed the day in India, which refused "today" for part of each day. Onboarding doesn't ask for a time zone, so it uses India's.
+- **Map links (30 Dec 2026):** only secure Google Maps links are accepted, because invited families will open them.
+- **Open: who sees the exact time and place.** The suggestion is the team and invited families only, never the public website. Until this is decided, only the team sees them.
+- **Two people editing (30 Dec 2026):** a save never silently undoes someone else's. The later person sees what changed, keeps what they typed, and saves again.
+- **One wedding per person (30 Dec 2026):** someone who is already in a wedding's team can't create one. The server refuses it, and no page offers it.
+- **After login (30 Dec 2026):** a person without a wedding goes to onboarding, then the dashboard. A person with a wedding goes straight to its dashboard. Only someone in several weddings' teams sees a list to choose from.
+- **What it asks (30 Dec 2026):** who the person is, the couple's names, the date and the city. The couple photo, love story, team and events are added later.
+
+## Events
+
+- **Added by the team (30 Dec 2026):** no event is created automatically, not even the wedding. Quick buttons suggest Haldi, Mehndi, Sangeet, Wedding and Reception, or the team's own event.
+- **What is required (30 Dec 2026):** only the name and the date. Without a start time or venue, the event says "Time to be decided" or "Venue to be decided".
+- **End time (30 Dec 2026):** optional, and only with a start time. An end before the start means the next day, such as 6:00 PM to 1:00 AM, and the pages say "next day" beside it.
+- **Time zone (30 Dec 2026):** every event uses the wedding's time zone.
+- **How days and times are stored (30 Dec 2026):** `startsAt` is replaced by `day`, `startTime` and `endTime`, kept as text like the wedding's own, because the time can be undecided. The indexes use `day`. Each step in `schedule` also has an `id`.
+- **Date limit (30 Dec 2026):** the same as for the wedding: today or later where the wedding is, up to 5 years ahead.
+- **Timeline (30 Dec 2026):** up to 50 steps for each event. Removing one asks first.
+
+These four were chosen while building, on 30 Dec 2026. The product owner has been told and can change them:
+
+- **The Wedding event and "Edit details":** they share the date, start time, venue and map link, which are saved once, in the wedding. A change in either place shows in both.
+- **An undecided wedding date:** adding the Wedding event asks for the date and gives it to the wedding. If the date later becomes undecided, the event stays and says "Date to be decided".
+- **One Wedding event:** each wedding can have only one. A second ceremony is added as the team's own event.
+- **Deleting the Wedding event:** the wedding keeps its date, time and venue, so the countdown stays.
+
+The product owner tested events on 30 Dec 2026 and asked for these problems to be fixed. Claude chose the exact rules, and the product owner can change them:
+
+- **Longest event:** 16 hours. A longer one, such as 6:00 PM to 5:00 PM, is refused.
+- **End time after a new start:** "Edit details" has no end time. If the Wedding event's end no longer fits the new start, it is cleared, and the person is told before and after saving.
+- **Steps after midnight:** after an afternoon or evening start, steps before 9 am come last and say "Next day", if they are within 16 hours of the start. This replaces the earlier 5 am rule. Steps from 9 am count as that day's preparations. When the event ends the next day, steps up to its end count as the next day too.
+- **Moving the wedding date:** the other events stay where they are. A reminder names them, with their dates, so the team can check them.
+- **A time without a date:** not possible for the Wedding event, the same as in "Edit details". When the date becomes undecided, the start and end time are cleared.
+- **Finished events:** they leave "Upcoming" on the dashboard at their end time. Without an end time, that is 4 hours after the start, or at the last timeline step if that is later. Without a start time, it is the end of the day. The wedding's time zone counts.
+- **Unsaved changes:** the event form, the timeline and "Edit details" ask before someone leaves the page.
+- **Half-typed dates and times:** they are never saved as empty. The form asks the person to finish or clear them.
 
 ## Photos and storage
 
