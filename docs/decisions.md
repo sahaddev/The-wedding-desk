@@ -29,6 +29,19 @@ Where a decision here differs from the PRD, system design, database design or AP
 - **Limits per internet address (30 Dec 2026):** 20 sign-up attempts an hour. Wrong logins are limited per address too, as well as per email.
 - **Unverified accounts:** one that is added to a wedding gets a setup link, and its old password stops working.
 
+## Creating a wedding
+
+- **Undecided date (30 Dec 2026):** the wedding date can be left as "We haven't decided yet". The countdown stays hidden until there is a date.
+- **Date limit (30 Dec 2026):** a wedding date can be a few years ahead at most, so a mistyped year is refused. It is set to 5 years for now, in `src/lib/dates.ts`.
+- **Editing details (30 Dec 2026):** the names, date and city can be edited after onboarding, by the whole team. So can an optional start time, venue, address and Google Maps link, and the time zone, which is India unless changed.
+- **Weddings outside India (30 Dec 2026):** the countdown changes at midnight where the wedding is. The limits on the date (today or later, up to 5 years ahead) follow the day in India.
+- **Map links (30 Dec 2026):** only secure Google Maps links are accepted, because invited families will open them.
+- **Open: who sees the exact time and place.** The suggestion is the team and invited families only, never the public website. Until this is decided, only the team sees them.
+- **Two people editing (30 Dec 2026):** a save never silently undoes someone else's. The later person sees what changed, keeps what they typed, and saves again.
+- **One wedding per person (30 Dec 2026):** someone who is already in a wedding's team can't create one. The server refuses it, and no page offers it.
+- **After login (30 Dec 2026):** a person without a wedding goes to onboarding, then the dashboard. A person with a wedding goes straight to its dashboard. Only someone in several weddings' teams sees a list to choose from.
+- **What it asks (30 Dec 2026):** who the person is, the couple's names, the date and the city. The couple photo, love story, team and events are added later.
+
 ## Photos and storage
 
 - **Storage:** 2 GB per wedding, kept as a setting.

@@ -1,0 +1,93 @@
+import type { ReactNode } from "react";
+
+/** Simple line icons, drawn on a 24 by 24 grid. */
+const shapes = {
+  dashboard: (
+    <>
+      <rect x="4" y="4" width="7" height="9" rx="1" />
+      <rect x="13" y="4" width="7" height="5" rx="1" />
+      <rect x="4" y="15" width="7" height="5" rx="1" />
+      <rect x="13" y="11" width="7" height="9" rx="1" />
+    </>
+  ),
+  events: (
+    <>
+      <rect x="4" y="5" width="16" height="15" rx="2" />
+      <path d="M4 10h16M8 3v4M16 3v4M13 14h3v3h-3z" />
+    </>
+  ),
+  tasks: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m8.5 12.2 2.5 2.5 4.8-5" />
+    </>
+  ),
+  invitations: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+      <path d="m4 7 8 6 8-6" />
+    </>
+  ),
+  photos: (
+    <>
+      <rect x="7" y="3.5" width="13.5" height="13.5" rx="2" />
+      <path d="M3.5 7.5V18a2.5 2.5 0 0 0 2.5 2.5h10.5M8 15l3.5-4 2.5 2.7 1.8-1.7 3.7 3.5" />
+    </>
+  ),
+  vendors: (
+    <path d="M5 11v8.5h14V11M4.8 4.5h14.4L21 9.5a2.4 2.4 0 0 1-4.5.8 2.6 2.6 0 0 1-4.5 0 2.6 2.6 0 0 1-4.5 0A2.4 2.4 0 0 1 3 9.5zM9.5 19.5v-5h5v5" />
+  ),
+  expenses: (
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.6" />
+      <path d="M6.3 12h.01M17.7 12h.01" />
+    </>
+  ),
+  website: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17" />
+    </>
+  ),
+  liveStream: (
+    <>
+      <rect x="3" y="5" width="18" height="12.5" rx="2" />
+      <path d="M8.5 20.5h7M10.3 8.6v5.3l4.4-2.65z" />
+    </>
+  ),
+  team: (
+    <>
+      <circle cx="9" cy="8.5" r="3.2" />
+      <path d="M3 19c0-3.4 2.6-5.2 6-5.2s6 1.8 6 5.2zM15 5.5a3.2 3.2 0 0 1 0 6M17.2 14.2c2.3.6 3.8 2.2 3.8 4.8h-2.5" />
+    </>
+  ),
+  switch: <path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  close: <path d="m6 6 12 12M18 6 6 18" />,
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof shapes;
+
+export function Icon({
+  name,
+  className = "size-5",
+}: {
+  name: IconName;
+  className?: string;
+}) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`shrink-0 ${className}`}
+    >
+      {shapes[name]}
+    </svg>
+  );
+}

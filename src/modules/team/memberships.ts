@@ -1,5 +1,5 @@
 import "server-only";
-import type { ObjectId } from "mongodb";
+import type { ClientSession, ObjectId } from "mongodb";
 import { getCollection } from "@/lib/db/client";
 
 export type Role = "admin" | "bride" | "groom" | "manager";
@@ -12,14 +12,44 @@ export type Membership = {
   updatedAt: Date;
 };
 
+const memberships = () => getCollection<Membership>("memberships");
+
 /** The person's roles in one wedding, or `null` if they aren't in its team. */
 export async function findRoles(
   weddingId: ObjectId,
   userId: ObjectId,
 ): Promise<Role[] | null> {
-  const membership = await getCollection<Membership>("memberships").findOne(
+  const membership = await memberships().findOne(
     { weddingId, userId },
     { projection: { roles: 1 } },
   );
   return membership?.roles ?? null;
+}
+
+/** Every wedding the person belongs to, newest first. */
+export async function listMemberships(
+  userId: ObjectId,
+  transaction?: ClientSession,
+): Promise<Pick<Membership, "weddingId" | "roles">[]> {
+  return memberships()
+    .find(
+      { userId },
+      { projection: { _id: 0, weddingId: 1, roles: 1 }, session: transaction },
+    )
+    .sort({ createdAt: -1 })
+    .toArray();
+}
+
+/** Call this inside the transaction that creates the wedding. */
+export async function addFirstMember(
+  weddingId: ObjectId,
+  userId: ObjectId,
+  roles: Role[],
+  transaction: ClientSession,
+): Promise<void> {
+  const now = new Date();
+  await memberships().insertOne(
+    { weddingId, userId, roles, createdAt: now, updatedAt: now },
+    { session: transaction },
+  );
 }

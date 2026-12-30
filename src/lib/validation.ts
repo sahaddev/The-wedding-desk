@@ -1,17 +1,14 @@
 import "server-only";
 import { z } from "zod";
-import { indianDateTimeToUtc, isCalendarDay, isIndianDateTime } from "./dates";
+import {
+  indianDateTimeToUtc,
+  isCalendarDay,
+  isClockTime,
+  isIndianDateTime,
+} from "./dates";
+import { readMapLink } from "./map-links";
 import { AppError } from "./result";
-
-// Anything other than spaces, control characters and characters that show nothing, such
-// as a zero-width space. The blank Braille pattern also looks empty.
-const VISIBLE = /[^\s\p{Z}\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u;
-
-/**
- * `trim()` leaves invisible characters in, so it can't tell when text looks empty.
- * They aren't removed, because Indian scripts and emoji use some of them inside words.
- */
-export const hasVisibleText = (value: string) => VISIBLE.test(value);
+import { hasVisibleText } from "./visible-text";
 
 /** Required text: trimmed, not empty, and never longer than `max`. */
 export const text = (max: number) =>
@@ -38,6 +35,20 @@ export const paise = z.int("Enter a valid amount").positive("Enter an amount abo
 export const calendarDay = z
   .string("Enter a valid date")
   .refine(isCalendarDay, "Enter a valid date");
+
+/** A time such as `17:30`, kept as text. */
+export const clockTime = z
+  .string("Enter a valid time")
+  .refine(isClockTime, "Enter a valid time");
+
+const MAP_LINK_HELP = "Paste a Google Maps link that starts with https://";
+
+/** A link to a place on Google Maps, or `null` when it is left empty. */
+export const optionalMapLink = optionalText(2000).transform((value, context) => {
+  const link = value && readMapLink(value);
+  if (value && !link) context.addIssue({ code: "custom", message: MAP_LINK_HELP });
+  return link || null;
+});
 
 /** Indian time such as `2027-02-14T10:30`, turned into a UTC date. */
 export const indianDateTime = z

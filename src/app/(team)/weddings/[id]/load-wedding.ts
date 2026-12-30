@@ -1,0 +1,37 @@
+import "server-only";
+import type { ObjectId } from "mongodb";
+import { notFound } from "next/navigation";
+import { objectId } from "@/lib/ids";
+import { AppError } from "@/lib/result";
+import { requireUser } from "@/modules/auth/current-user";
+import { type Dashboard, getDashboard } from "@/modules/weddings/dashboard";
+import { getWedding, type Wedding } from "@/modules/weddings/weddings";
+
+type Params = Promise<{ id: string }>;
+
+export function loadWedding(params: Params): Promise<Wedding> {
+  return load(params, getWedding);
+}
+
+export function loadDashboard(params: Params): Promise<Dashboard> {
+  return load(params, getDashboard);
+}
+
+/**
+ * Reads the wedding in a page's address. Anyone outside its team sees "Page not found",
+ * the same as for a wedding that doesn't exist.
+ */
+async function load<T>(
+  params: Params,
+  read: (userId: ObjectId, weddingId: ObjectId) => Promise<T>,
+): Promise<T> {
+  const user = await requireUser();
+  const id = objectId.safeParse((await params).id);
+  if (!id.success) notFound();
+  try {
+    return await read(user.id, id.data);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "NOT_FOUND") notFound();
+    throw error;
+  }
+}

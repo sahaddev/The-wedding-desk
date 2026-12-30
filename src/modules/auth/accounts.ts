@@ -1,10 +1,11 @@
 import "server-only";
-import { MongoServerError, ObjectId } from "mongodb";
+import { type ClientSession, MongoServerError, ObjectId } from "mongodb";
 import { z } from "zod";
 import { getCollection, withTransaction } from "@/lib/db/client";
 import { clearAttempts, countAttempt, uncountAttempt } from "@/lib/rate-limits";
 import { AppError } from "@/lib/result";
-import { hasVisibleText, parseInput, text } from "@/lib/validation";
+import { parseInput, text } from "@/lib/validation";
+import { hasVisibleText } from "@/lib/visible-text";
 import { hashPassword, passwordMatches } from "./passwords";
 import { findSessionUserId, type NewSession, startSession } from "./sessions";
 
@@ -132,6 +133,21 @@ export async function logIn(input: unknown, caller: string): Promise<NewSession>
   }
   await Promise.all([clearAttempts(emailKey), uncountAttempt(callerKey)]);
   return startSession(user._id);
+}
+
+/**
+ * Makes other transactions that hold the same account wait their turn. Use it when a
+ * rule covers everything one person has, such as having only one wedding.
+ */
+export async function holdAccount(
+  userId: ObjectId,
+  transaction: ClientSession,
+): Promise<void> {
+  await users().updateOne(
+    { _id: userId },
+    { $set: { updatedAt: new Date() } },
+    { session: transaction },
+  );
 }
 
 /** The person a session token belongs to, or `null` if it is unknown or expired. */
