@@ -9,8 +9,12 @@ import type { WeddingEvent } from "@/modules/events/types";
 import { getTasks, getTaskSummary, type TaskSummary } from "@/modules/tasks/tasks";
 import type { Task } from "@/modules/tasks/types";
 import { getTeamNames } from "@/modules/team/members";
+import { getTeam } from "@/modules/team/team";
+import type { TeamMember } from "@/modules/team/types";
 import { type Dashboard, getDashboard } from "@/modules/weddings/dashboard";
 import { getWedding, type Wedding } from "@/modules/weddings/weddings";
+
+const HIDDEN = ["NOT_FOUND", "NOT_ALLOWED"];
 
 type Params = Promise<{ id: string }>;
 type EventParams = Promise<{ id: string; eventId: string }>;
@@ -43,6 +47,11 @@ export function loadTeamNames(params: Params): Promise<string[]> {
   return load(params, getTeamNames);
 }
 
+/** Managers see "Page not found" here, also when they open the address directly. */
+export function loadTeam(params: Params): Promise<TeamMember[]> {
+  return load(params, getTeam);
+}
+
 export async function loadEvent(params: EventParams): Promise<WeddingEvent> {
   const eventId = objectId.safeParse((await params).eventId);
   if (!eventId.success) notFound();
@@ -63,7 +72,7 @@ async function load<T>(
   try {
     return await read(user.id, id.data);
   } catch (error) {
-    if (error instanceof AppError && error.code === "NOT_FOUND") notFound();
+    if (error instanceof AppError && HIDDEN.includes(error.code)) notFound();
     throw error;
   }
 }

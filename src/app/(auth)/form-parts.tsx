@@ -127,7 +127,7 @@ export function Field({
           onChange={(event) => setValue(event.target.value)}
           aria-invalid={invalid || undefined}
           aria-describedby={error || hint ? `${name}-note` : undefined}
-          className={`${inputClass(invalid, edited)} ${children ? "pr-12" : "pr-4"}`}
+          className={`${inputClass(invalid, edited)} read-only:bg-section read-only:text-muted ${children ? "pr-12" : "pr-4"}`}
         />
         {children}
       </div>

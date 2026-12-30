@@ -36,7 +36,7 @@ export function AccountPage({
             <h1 className="text-page font-serif text-[28px] leading-9 tracking-[-0.01em] text-balance lg:text-[44px] lg:leading-[52px] lg:tracking-[-0.015em]">
               {welcome}
             </h1>
-            <p className="text-gold-light/90 mt-2 lg:mt-4 lg:text-lg lg:leading-7">
+            <p className="text-gold-light/90 mt-2 wrap-anywhere lg:mt-4 lg:text-lg lg:leading-7">
               {welcomeText}
             </p>
           </div>
@@ -53,7 +53,7 @@ export function AccountPage({
           </header>
           <div className="mx-auto my-auto w-full max-w-105 py-8 short:pt-3 short:pb-0">
             <div className="bg-card border-line/60 shadow-soft rounded-lg border p-6 sm:p-8 short:px-8 short:py-5">
-              <h2 className="text-heading font-serif text-[32px] leading-10 short:text-[28px] short:leading-9">
+              <h2 className="text-heading font-serif text-[32px] leading-10 text-balance wrap-anywhere short:text-[28px] short:leading-9">
                 {title}
               </h2>
               <p className="text-muted mt-1.5 mb-7 short:mt-0.5 short:mb-4">{subtitle}</p>

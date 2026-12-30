@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type SubmitEvent, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
@@ -12,10 +13,12 @@ import {
 import logo from "@/app/icon.png";
 import { useOneAtATime } from "@/app/one-at-a-time";
 import type { ActionError } from "@/lib/result";
+import type { Removal } from "@/modules/team/team";
 import { createWeddingAction } from "../actions";
 import { findEmpty, readDetails, readField } from "../answers";
 import { LogOutButton } from "../log-out-button";
 import { newId } from "../new-id";
+import { RemovalNotice } from "../removal-notice";
 import { send } from "../send";
 import { StepArt } from "./step-art";
 import {
@@ -49,7 +52,16 @@ type StepIndex = 0 | 1 | 2;
  * All three steps stay in one form, so going back keeps every answer. This only checks
  * for empty fields. The server checks everything when the wedding is created.
  */
-export function Onboarding({ today }: { today: string }) {
+export function Onboarding({
+  today,
+  hasOtherWedding,
+  removals,
+}: {
+  today: string;
+  /** Someone in another family's team can go back there. */
+  hasOtherWedding: boolean;
+  removals: Removal[];
+}) {
   const [step, setStep] = useState<StepIndex>(0);
   const [mistakes, setMistakes] = useState<Mistakes | null>(null);
   const [banner, setBanner] = useState<ActionError | null>(null);
@@ -112,6 +124,7 @@ export function Onboarding({ today }: { today: string }) {
             <Image src={logo} alt="" className="size-9" priority />
             <span className="text-heading text-lg font-semibold">The Wedding Desk</span>
           </div>
+          {step === 0 && <RemovalNotice removals={removals} />}
           <p className="text-muted mb-2 text-sm font-medium">Step {step + 1} of 3</p>
           <div aria-hidden className="bg-chip h-1.5 overflow-hidden rounded-full">
             <div
@@ -144,7 +157,15 @@ export function Onboarding({ today }: { today: string }) {
           </form>
 
           <div className="mt-auto flex flex-col-reverse gap-3 pt-8 lg:flex-row lg:items-center lg:justify-between short:pt-5">
-            {step === 0 ? (
+            {step === 0 && hasOtherWedding ? (
+              <Link
+                href="/weddings"
+                prefetch={false}
+                className="border-line text-heading hover:border-heading rounded-lg border px-7 py-3.5 text-center text-[15px] leading-5 font-semibold transition short:py-2.5"
+              >
+                Cancel
+              </Link>
+            ) : step === 0 ? (
               <LogOutButton look="quiet" />
             ) : (
               <button

@@ -85,6 +85,18 @@ const shapes = {
   open: (
     <path d="M13.5 5H19v5.5M19 5l-8 8M10 6H6.5A1.5 1.5 0 0 0 5 7.5v10A1.5 1.5 0 0 0 6.5 19h10a1.5 1.5 0 0 0 1.5-1.5V14" />
   ),
+  addPerson: (
+    <>
+      <circle cx="9.5" cy="8.5" r="3.2" />
+      <path d="M3.5 19c0-3.4 2.6-5.2 6-5.2s6 1.8 6 5.2zM18.5 7v6M15.5 10h6" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5M12 8v.01" />
+    </>
+  ),
   edit: <path d="M5 19l1-4L16.5 4.5l3 3L9 18z" />,
 } satisfies Record<string, ReactNode>;
 

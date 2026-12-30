@@ -22,10 +22,10 @@ export async function countAttempt(
   if (count <= max) return;
 
   const wait = Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 60_000));
-  throw new AppError(
-    "TOO_MANY_REQUESTS",
-    `${message} Please try again in ${wait} ${wait === 1 ? "minute" : "minutes"}.`,
-  );
+  const hours = Math.ceil(wait / 60);
+  const time =
+    wait > 90 ? `${hours} hours` : `${wait} ${wait === 1 ? "minute" : "minutes"}`;
+  throw new AppError("TOO_MANY_REQUESTS", `${message} Please try again in ${time}.`);
 }
 
 export async function clearAttempts(key: string): Promise<void> {

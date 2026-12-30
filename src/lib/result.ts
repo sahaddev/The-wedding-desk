@@ -69,8 +69,8 @@ export function toResponse<T>(result: Result<T>): Response {
 
 /**
  * Leaves out the error's message, because database errors can repeat emails and
- * tokens. The type, code and code location are enough to find the cause. Settings
- * errors are the exception: their message only names the settings.
+ * tokens. The type, code and code location are enough to find the cause. Settings and
+ * email errors are the exception: their messages never hold anything private.
  */
 export function logUnexpected(error: unknown): void {
   if (!(error instanceof Error)) {
@@ -79,8 +79,11 @@ export function logUnexpected(error: unknown): void {
   }
   console.error("Unexpected error", {
     type: error.name,
-    message: error instanceof SettingsError ? error.message : undefined,
+    message: isSafeToLog(error) ? error.message : undefined,
     code: "code" in error ? error.code : undefined,
     at: error.stack?.split("\n").filter((line) => /^\s+at /.test(line)),
   });
 }
+
+const isSafeToLog = (error: Error) =>
+  error instanceof SettingsError || error.name === "EmailError";

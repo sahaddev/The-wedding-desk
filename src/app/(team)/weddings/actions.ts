@@ -1,11 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { z } from "zod";
 import { objectId } from "@/lib/ids";
 import { AppError, type Result, toResult } from "@/lib/result";
 import { parseInput } from "@/lib/validation";
 import { getCurrentUser } from "@/modules/auth/current-user";
-import type { User } from "@/modules/auth/accounts";
+import { forgetRemovals, type User } from "@/modules/auth/accounts";
 import { updateWeddingAndEvent } from "@/modules/events/events";
 import { createWedding, getWedding, type Wedding } from "@/modules/weddings/weddings";
 
@@ -40,6 +41,15 @@ export async function getLatestWeddingAction(
     const wedding = await getWedding(user.id, parseInput(objectId, weddingId));
     refresh(); // the pages kept for the Back button are out of date too
     return wedding;
+  });
+}
+
+/** Closes the message about teams that removed the person. */
+export async function closeRemovalsAction(weddingIds: unknown): Promise<Result<void>> {
+  return toResult(async () => {
+    const user = await loggedInUser();
+    await forgetRemovals(user.id, parseInput(z.array(objectId).max(1000), weddingIds));
+    refresh();
   });
 }
 

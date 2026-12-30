@@ -5,7 +5,9 @@ import { countdown, formatDay, formatShortDay, todayIn } from "@/lib/dates";
 import { requireUser } from "@/modules/auth/current-user";
 import type { WeddingEvent } from "@/modules/events/types";
 import type { TaskSummary } from "@/modules/tasks/tasks";
+import { getRemovals } from "@/modules/team/team";
 import { getMyWeddings, type Wedding } from "@/modules/weddings/weddings";
+import { RemovalNotice } from "../removal-notice";
 import { CheckNotices } from "./check-notices";
 import { Icon, type IconName } from "./icons";
 import { TimeAndVenue } from "./events/event-line";
@@ -33,10 +35,11 @@ export default async function DashboardPage({
 }: PageProps<"/weddings/[id]">) {
   const user = await requireUser();
   const dashboard = await loadDashboard(params);
-  const [weddings, events, tasks, { check }] = await Promise.all([
+  const [weddings, events, tasks, removals, { check }] = await Promise.all([
     getMyWeddings(user.id),
     loadUpcomingEvents(params),
     loadTaskSummary(params),
+    getRemovals(user.id),
     searchParams,
   ]);
   const allEvents = check ? await loadEvents(params) : [];
@@ -46,6 +49,7 @@ export default async function DashboardPage({
   return (
     <TeamShell dashboard={dashboard} weddings={weddings} userName={user.name}>
       <main className="mx-auto max-w-280 px-4 pt-3 pb-12 md:px-8 lg:py-10">
+        <RemovalNotice removals={removals} />
         <CheckNotices check={check} wedding={dashboard.wedding} events={allEvents} />
         <div className="flex flex-col items-start gap-4 md:flex-row md:items-end md:justify-between md:gap-6">
           <div>

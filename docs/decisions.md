@@ -29,6 +29,29 @@ Where a decision here differs from the PRD, system design, database design or AP
 - **Limits per internet address (30 Dec 2026):** 20 sign-up attempts an hour. Wrong logins are limited per address too, as well as per email.
 - **Unverified accounts:** one that is added to a wedding gets a setup link, and its old password stops working.
 
+- **Confirming emails (30 Dec 2026):** not needed for now. Forgotten password is built first.
+
+These were chosen by Claude while building the team and forgotten password, on 30 Dec 2026. The product owner can change them:
+
+- **When an unverified account's old password stops working:** when the person uses the setup link, not when someone adds their email. Otherwise anyone could lock a stranger out by adding their address. Their other devices are logged out at the same moment. The page tells them before they do it, which the product owner asked for after testing on 30 Dec 2026.
+- **After someone is removed:** a message tells them, until they close it or are back in the team. The product owner asked for this after testing on 30 Dec 2026. It is kept as `removedFrom` in their account. Someone who leaves by themselves doesn't see it.
+- **Using a link confirms the email:** opening a setup or reset link and choosing a password proves who owns the address.
+- **Waiting invites:** kept as a `memberships` record with an `invite` (name, email and time sent). It gives no access, and the account is created only when the person joins.
+- **Accounts that are already confirmed:** they get an invite like everyone else, and join only when they accept. They use the password they have. This replaces what the API design says about giving them the role at once, because a mistyped email could give a stranger full access.
+- **What the team sees before someone accepts:** the name that was typed and "Invite sent", whether or not the email has an account. The bride's or groom's email can be corrected until then.
+- **Sending an invite again:** earlier links keep working until one is used, or until the person is removed or their email is corrected.
+- **An invite that can't be sent:** the person stays in the list as "Invite not sent", and it can be sent again.
+- **Leaving and removing:** the bride and groom can't leave. Managers can leave by themselves. An admin can leave or be removed only if someone else with full access has joined.
+- **Removing a wrong bride or groom (decided by the product owner, 30 Dec 2026):** only the person who created the wedding can do it, after a confirmation, and then add the right person. Nobody can remove the creator. If the creator has left the team, nobody can remove the couple, even if the creator is added again. The creator is warned about this before leaving, which the product owner asked for.
+- **Tasks:** they can be given to someone who hasn't joined. After a removal, the person's name stays on their tasks as a typed name.
+- **Limits on invites:** 20 an hour for each person, 50 a day for each wedding, and 5 a day to each address across all weddings. Invites that were refused or couldn't be sent don't count.
+- **An email without an answer from Resend:** it may still arrive, so its link keeps working and it counts towards the daily limit.
+- **Limits on reset links:** 3 an hour for each email, and 20 an hour for each internet address.
+- **After a reset:** the person is logged in, and logged out everywhere else.
+- **Email outside the live site:** really sent only to `EMAIL_TEST_RECIPIENTS`. During development, every email can be read at `/dev/emails`, which a built site doesn't have.
+- **`npm run dev`:** listens only on the computer it runs on, because the test emails hold working links. A phone on the same Wi-Fi can't open it.
+- **Designs:** the extra roles, share buttons and photos that some Stitch screens show were left out, because the PRD doesn't have them.
+
 ## Creating a wedding
 
 - **Undecided date (30 Dec 2026):** the wedding date can be left as "We haven't decided yet". The countdown stays hidden until there is a date.
@@ -38,7 +61,7 @@ Where a decision here differs from the PRD, system design, database design or AP
 - **Map links (30 Dec 2026):** only secure Google Maps links are accepted, because invited families will open them.
 - **Open: who sees the exact time and place.** The suggestion is the team and invited families only, never the public website. Until this is decided, only the team sees them.
 - **Two people editing (30 Dec 2026):** a save never silently undoes someone else's. The later person sees what changed, keeps what they typed, and saves again.
-- **One wedding per person (30 Dec 2026):** someone who is already in a wedding's team can't create one. The server refuses it, and no page offers it.
+- **One wedding per person (30 Dec 2026):** someone who created a wedding can't create another one. The server refuses it, and no page offers it. Being added to someone else's wedding doesn't count. Claude chose that last part, and the product owner can change it. A bride or groom whose family created their wedding isn't offered another one.
 - **After login (30 Dec 2026):** a person without a wedding goes to onboarding, then the dashboard. A person with a wedding goes straight to its dashboard. Only someone in several weddings' teams sees a list to choose from.
 - **What it asks (30 Dec 2026):** who the person is, the couple's names, the date and the city. The couple photo, love story, team and events are added later.
 
@@ -110,4 +133,4 @@ These were chosen by Claude while building, on 30 Dec 2026. The product owner ca
 - **Database driver:** `mongodb` 7.10.1, not 8.0.0. Every package version is exact, with one npm lockfile.
 - **Styling:** Tailwind CSS 4.3.5, with all design colours in `src/themes/colors.css`.
 - **Local database:** a separate single-node replica set on port 27018.
-- **Extra setting:** `EMAIL_TEST_RECIPIENTS` lists the addresses that preview deployments may email.
+- **Extra setting:** `EMAIL_TEST_RECIPIENTS` lists the addresses that development and preview deployments may email.

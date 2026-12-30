@@ -121,8 +121,8 @@ const createWeddingInput = weddingDetails(HOME_TIME_ZONE).extend({
 });
 
 /**
- * Creates the wedding and makes its creator an admin. Someone who is already in a
- * wedding's team can't create one.
+ * Creates the wedding and makes its creator an admin. Each person can create one. Weddings
+ * that someone else added them to don't count.
  *
  * It adds no tasks, because the Tasks page offers the ready-made ones instead. It accepts
  * people whose email isn't verified, because verification isn't built yet.
@@ -139,7 +139,7 @@ export async function createWedding(
       await holdAccount(userId, transaction);
       const mine = await listMemberships(userId, transaction);
       if (mine.some((membership) => membership.weddingId.equals(weddingId))) return;
-      if (mine.length > 0) {
+      if (mine.some(({ isCreator }) => isCreator)) {
         throw new AppError(
           "CONFLICT",
           "You already have a wedding, so you can’t create another one.",
@@ -264,6 +264,18 @@ export async function updateWedding(
   }
 }
 
+/** For the team module's invites, which people open without being in the team yet. */
+export async function readCoupleNames(
+  weddingId: ObjectId,
+): Promise<Pick<Wedding, "brideName" | "groomName">> {
+  const record = await weddings().findOne(
+    { _id: weddingId },
+    { projection: { brideName: 1, groomName: 1 } },
+  );
+  if (!record) throw new AppError("NOT_FOUND", "We couldn’t find that wedding.");
+  return { brideName: record.brideName, groomName: record.groomName };
+}
+
 /** The details that the Wedding event shows and changes too. They are saved only here. */
 export type SharedDetails = Pick<
   WeddingDetails,
@@ -297,17 +309,28 @@ export async function saveSharedDetails(
   );
 }
 
+export type MyWedding = Wedding & { isCreator: boolean; isCouple: boolean };
+
+/**
+ * Whether to offer creating a wedding. Not to a bride or groom that family added, who has
+ * their wedding already, although the rule in `createWedding` would allow it.
+ */
+export const lacksOwnWedding = (mine: MyWedding[]) =>
+  !mine.some(({ isCreator, isCouple }) => isCreator || isCouple);
+
 /** The weddings this person belongs to, newest first. */
-export async function getMyWeddings(userId: ObjectId): Promise<Wedding[]> {
-  const ids = (await listMemberships(userId)).map(({ weddingId }) => weddingId);
-  if (ids.length === 0) return [];
+export async function getMyWeddings(userId: ObjectId): Promise<MyWedding[]> {
+  const mine = await listMemberships(userId);
+  if (mine.length === 0) return [];
+  const ids = mine.map(({ weddingId }) => weddingId);
   const records = await weddings()
     .find({ _id: { $in: ids } }, { projection: SHOWN })
     .toArray();
   const byId = new Map(records.map((record) => [record._id.toHexString(), record]));
-  return ids.flatMap((id) => {
-    const record = byId.get(id.toHexString());
-    return record ? [toWedding(record)] : [];
+  return mine.flatMap(({ weddingId, roles, isCreator }) => {
+    const record = byId.get(weddingId.toHexString());
+    const isCouple = roles.includes("bride") || roles.includes("groom");
+    return record ? [{ ...toWedding(record), isCreator, isCouple }] : [];
   });
 }
 

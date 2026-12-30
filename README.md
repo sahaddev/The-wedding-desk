@@ -38,6 +38,14 @@ The example values work for local development. Keep real secrets in `.env.local`
 
 The database runs on port 27018 and keeps its files in `.data/`, so it doesn't affect any other MongoDB on your computer.
 
+The app can be opened only on this computer. A phone on the same Wi-Fi can't reach it, because the test emails below hold working links.
+
+## Read the emails it sends
+
+While `npm run dev` is running, every email the app would send is shown at <http://localhost:3000/dev/emails>, with working links. The list is emptied when the app restarts, and the page doesn't exist on the live site.
+
+To really receive them as well, put `RESEND_API_KEY` and your own address in `EMAIL_TEST_RECIPIENTS` in `.env.local`, then restart the app. Without a domain set up in Resend, only the Resend account's own address works.
+
 ## Check your work
 
 With the database running:

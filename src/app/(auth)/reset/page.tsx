@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "../coming-soon";
+import { AccountPage } from "../account-page";
+import { RequestForm } from "./request-form";
 
 export const metadata: Metadata = {
   title: "Reset your password | The Wedding Desk",
@@ -8,9 +9,13 @@ export const metadata: Metadata = {
 
 export default function ResetPage() {
   return (
-    <ComingSoon
-      title="Reset your password"
-      message="Password reset isn't open yet. Please check back soon."
-    />
+    <AccountPage
+      welcome="It happens to everyone."
+      welcomeText="You’ll be back with your wedding plans in a minute."
+      title="Forgot your password?"
+      subtitle="We’ll email you a link to choose a new one."
+    >
+      <RequestForm />
+    </AccountPage>
   );
 }
