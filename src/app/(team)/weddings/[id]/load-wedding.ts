@@ -1,16 +1,26 @@
 import "server-only";
 import type { ObjectId } from "mongodb";
 import { notFound } from "next/navigation";
+import type { CategoryChoices } from "@/lib/categories";
 import { objectId } from "@/lib/ids";
 import { AppError } from "@/lib/result";
 import { requireUser } from "@/modules/auth/current-user";
 import { getEvent, getEvents, getUpcomingEvents } from "@/modules/events/events";
 import type { WeddingEvent } from "@/modules/events/types";
+import {
+  type ExpenseSummary,
+  getExpenseChoices,
+  getExpenses,
+  getExpenseSummary,
+} from "@/modules/expenses/expenses";
+import type { Expense } from "@/modules/expenses/types";
 import { getTasks, getTaskSummary, type TaskSummary } from "@/modules/tasks/tasks";
 import type { Task } from "@/modules/tasks/types";
 import { getTeamNames } from "@/modules/team/members";
 import { getTeam } from "@/modules/team/team";
 import type { TeamMember } from "@/modules/team/types";
+import type { Vendor } from "@/modules/vendors/types";
+import { countVendors, getVendorChoices, getVendors } from "@/modules/vendors/vendors";
 import { type Dashboard, getDashboard } from "@/modules/weddings/dashboard";
 import { getWedding, type Wedding } from "@/modules/weddings/weddings";
 
@@ -50,6 +60,31 @@ export function loadTeamNames(params: Params): Promise<string[]> {
 /** Managers see "Page not found" here, also when they open the address directly. */
 export function loadTeam(params: Params): Promise<TeamMember[]> {
   return load(params, getTeam);
+}
+
+/** Managers see "Page not found" for these three as well. */
+export function loadExpenses(params: Params): Promise<Expense[]> {
+  return load(params, getExpenses);
+}
+
+export function loadExpenseChoices(params: Params): Promise<CategoryChoices> {
+  return load(params, getExpenseChoices);
+}
+
+export function loadExpenseSummary(params: Params): Promise<ExpenseSummary> {
+  return load(params, getExpenseSummary);
+}
+
+export function loadVendors(params: Params): Promise<Vendor[]> {
+  return load(params, getVendors);
+}
+
+export function loadVendorChoices(params: Params): Promise<CategoryChoices> {
+  return load(params, getVendorChoices);
+}
+
+export function loadVendorCount(params: Params): Promise<number> {
+  return load(params, countVendors);
 }
 
 export async function loadEvent(params: EventParams): Promise<WeddingEvent> {

@@ -1,11 +1,13 @@
 import "server-only";
 import { z } from "zod";
 import {
+  earliestPaymentDay,
   indianDateTimeToUtc,
   isCalendarDay,
   isClockTime,
   isIndianDateTime,
   latestWeddingDay,
+  PAYMENT_YEARS_BACK,
   todayIn,
   WEDDING_YEARS_AHEAD,
 } from "./dates";
@@ -33,7 +35,9 @@ export const optionalText = (max: number) =>
     .transform((value) => (value && hasVisibleText(value) ? value : null));
 
 /** A whole number of paise, above 0. */
-export const paise = z.int("Enter a valid amount").positive("Enter an amount above ₹0");
+export const paise = z
+  .int("Enter a valid amount")
+  .positive("Enter an amount more than ₹0");
 
 /** A day such as `2027-02-14`, kept as text. */
 export const calendarDay = z
@@ -53,6 +57,21 @@ export const upcomingDay = (timeZone: TimeZone, savedDay: string | null = null) 
     .refine(
       (day) => day <= latestWeddingDay(todayIn(timeZone)),
       `Choose a date within the next ${WEDDING_YEARS_AHEAD} years`,
+    );
+
+/**
+ * The day something was paid: today where the wedding is, or earlier. `savedDay` may stay,
+ * because a new time zone can turn it into tomorrow.
+ */
+export const paymentDay = (timeZone: TimeZone, savedDay: string | null = null) =>
+  calendarDay
+    .refine(
+      (day) => day <= todayIn(timeZone) || day === savedDay,
+      "Choose today or an earlier date",
+    )
+    .refine(
+      (day) => day >= earliestPaymentDay(todayIn(timeZone)) || day === savedDay,
+      `Choose a date within the last ${PAYMENT_YEARS_BACK} years`,
     );
 
 /** A time such as `17:30`, kept as text. */

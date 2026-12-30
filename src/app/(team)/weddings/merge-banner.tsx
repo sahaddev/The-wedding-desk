@@ -9,7 +9,7 @@ export function MergeBanner<Details>({
   spellOut,
 }: {
   merge: Merge<Details>;
-  subject: "wedding" | "event" | "task";
+  subject: "wedding" | "event" | "task" | "expense" | "vendor";
   labels: Record<keyof Details, string>;
   /** What someone did to a detail, like "entered 5:30 PM" or "cleared it". */
   spellOut: (name: keyof Details, details: Details) => string;

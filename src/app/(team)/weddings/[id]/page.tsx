@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Arch, ButtonLink, cardClass } from "@/app/_home/ui";
 import { countdown, formatDay, formatShortDay, todayIn } from "@/lib/dates";
+import { formatPaise } from "@/lib/money";
 import { requireUser } from "@/modules/auth/current-user";
 import type { WeddingEvent } from "@/modules/events/types";
+import type { ExpenseSummary } from "@/modules/expenses/expenses";
 import type { TaskSummary } from "@/modules/tasks/tasks";
 import { getRemovals } from "@/modules/team/team";
 import { getMyWeddings, type Wedding } from "@/modules/weddings/weddings";
@@ -14,8 +17,10 @@ import { TimeAndVenue } from "./events/event-line";
 import {
   loadDashboard,
   loadEvents,
+  loadExpenseSummary,
   loadTaskSummary,
   loadUpcomingEvents,
+  loadVendorCount,
 } from "./load-wedding";
 import { NextTasks } from "./tasks/next-tasks";
 import { TeamShell } from "./team-shell";
@@ -26,8 +31,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * The wedding's own details, its events and its tasks are real so far. The other cards
- * say what will appear there, without figures, until their features are built.
+ * Replies can't be counted yet, so their panel only says what will appear there. A card
+ * for the families invited comes with that feature.
  */
 export default async function DashboardPage({
   params,
@@ -35,13 +40,17 @@ export default async function DashboardPage({
 }: PageProps<"/weddings/[id]">) {
   const user = await requireUser();
   const dashboard = await loadDashboard(params);
-  const [weddings, events, tasks, removals, { check }] = await Promise.all([
-    getMyWeddings(user.id),
-    loadUpcomingEvents(params),
-    loadTaskSummary(params),
-    getRemovals(user.id),
-    searchParams,
-  ]);
+  const [weddings, events, tasks, vendors, spent, removals, { check }] =
+    await Promise.all([
+      getMyWeddings(user.id),
+      loadUpcomingEvents(params),
+      loadTaskSummary(params),
+      loadVendorCount(params),
+      // Never even read for managers.
+      dashboard.seesExpenses ? loadExpenseSummary(params) : null,
+      getRemovals(user.id),
+      searchParams,
+    ]);
   const allEvents = check ? await loadEvents(params) : [];
   const { id, brideName, groomName, weddingDate, city, timeZone } = dashboard.wedding;
   const tasksPage = `/weddings/${id}/tasks`;
@@ -68,12 +77,12 @@ export default async function DashboardPage({
         </div>
 
         <div
-          className={`mt-6 grid gap-3 md:gap-6 lg:mt-8 ${dashboard.seesExpenses ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}
+          className={`mt-6 grid gap-3 md:gap-6 lg:mt-8 ${spent ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}
         >
           <CountdownCard wedding={dashboard.wedding} editPage={editPage} />
-          <SummaryCard title="Families invited" />
+          {spent && <SpentCard spent={spent} href={`/weddings/${id}/expenses`} />}
+          <VendorsCard count={vendors} href={`/weddings/${id}/vendors`} />
           <TasksCard tasks={tasks} tasksPage={tasksPage} />
-          {dashboard.seesExpenses && <SummaryCard title="Total spent" />}
         </div>
 
         <div className="mt-6 grid gap-6 xl:grid-cols-12">
@@ -137,12 +146,58 @@ function describeCountdown(daysToGo: string | null): [title: string, line: strin
   return [daysToGo, daysToGo.endsWith("to go") ? "Until the wedding day" : "Enjoy it"];
 }
 
-function SummaryCard({ title }: { title: string }) {
+function SpentCard({
+  spent: { totalPaise, payments },
+  href,
+}: {
+  spent: ExpenseSummary;
+  href: string;
+}) {
+  const total = formatPaise(totalPaise);
   return (
-    <div className={`${cardClass} ${summaryClass}`}>
+    <FigureCard title="Total spent" href={href} empty={payments === 0 && "Add a payment"}>
+      <span
+        className={total.length > 10 ? "text-2xl leading-8" : "text-[32px] leading-10"}
+      >
+        {total}
+      </span>
+    </FigureCard>
+  );
+}
+
+function VendorsCard({ count, href }: { count: number; href: string }) {
+  return (
+    <FigureCard title="Vendors" href={href} empty={count === 0 && "Save your first one"}>
+      <span className="text-[32px] leading-10">{count} saved</span>
+    </FigureCard>
+  );
+}
+
+function FigureCard({
+  title,
+  href,
+  empty,
+  children,
+}: {
+  title: string;
+  href: string;
+  /** What to say instead of the figure, when there is nothing yet. */
+  empty: string | false;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      prefetch={false}
+      className={`${cardClass} ${summaryClass} hover:border-heading transition-colors`}
+    >
       <p className="text-heading font-serif text-2xl leading-8">{title}</p>
-      <p className="text-bronze text-sm">Opening soon</p>
-    </div>
+      {empty ? (
+        <p className="text-bronze text-sm">{empty}</p>
+      ) : (
+        <p className="text-heading font-serif wrap-anywhere">{children}</p>
+      )}
+    </Link>
   );
 }
 

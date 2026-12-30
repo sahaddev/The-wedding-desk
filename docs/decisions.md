@@ -112,6 +112,24 @@ These were chosen by Claude while building, on 30 Dec 2026. The product owner ca
 - **Opening a task while its tick is being saved:** the panel starts from the status the list shows. If the tick then fails, that status counts as an unsaved change. Saving a status that is already saved is never treated as a conflict.
 - **Dashboard:** it shows the next three unfinished tasks, which can be ticked off there.
 
+## Expenses and vendors
+
+These were chosen by Claude while building, on 30 Dec 2026. The product owner can change them:
+
+- **Ready-made categories:** Venue, Food, Decoration, Clothes, Jewellery, Photography, Mehndi and makeup, Music, Travel and stay, Invitations, Gifts, Priest and pooja, and Other. Expenses and vendors share them.
+- **The wedding's own categories:** one is offered for as long as an expense or a vendor uses it, so a mistyped one disappears once it is corrected. `customExpenseCategories` and the `addExpenseCategory` action aren't needed.
+- **What managers see:** not the categories that only expenses use, because a name can say what was paid for.
+- **One spelling for each category:** "venue" is saved as "Venue", and the wedding's own categories start with a capital letter. The capitals of one can be corrected, such as "Dj" to "DJ", while a single expense or vendor uses it. After that, the others keep the spelling.
+- **Date paid:** today or earlier where the wedding is, up to 5 years back.
+- **The same payment twice:** one with the same amount, category, date and note as another is added only after "Add it again?". The product owner asked for this after testing on 30 Dec 2026.
+- **Largest payment:** ₹100 crore, which stops a few extra zeros.
+- **Unclear amounts:** "1,25" is refused instead of guessed at, because it may be a half-typed 1,25,000.
+- **Phone number:** required, one for each vendor. A number that starts with 6 to 9, with one 0, or with +91 needs exactly 10 digits, not counting the 0 or +91. Landlines can be typed with or without the 0. A number from another country starts with + and its code. The product owner asked for the length check after testing on 30 Dec 2026.
+- **A number that is already saved:** refused, with the name it is saved under, also when it is written in another way, such as with +91. The product owner asked for a message; refusing it was chosen by Claude.
+- **Linking a payment to a vendor:** left out for now.
+- **Dashboard:** the cards are the countdown, total spent, vendors and tasks, as in the design. "Families invited" was removed until invitations are built.
+- **Designs:** the budgets, balances and vendor statuses behind some Stitch panels were left out, because the PRD doesn't have them.
+
 ## Photos and storage
 
 - **Storage:** 2 GB per wedding, kept as a setting.
@@ -121,7 +139,7 @@ These were chosen by Claude while building, on 30 Dec 2026. The product owner ca
 ## Data and content
 
 - **Field names:** use the ones in the database design.
-- **Ready-made tasks and categories:** Claude drafts them for the product owner's approval when those features are reached. The tasks are done; see "Tasks" above.
+- **Ready-made tasks and categories:** Claude drafts them for the product owner's approval when those features are reached. The tasks and categories are done; see their sections above.
 - **Designs:** the 4 designs come from the product owner.
 
 ## Before launch

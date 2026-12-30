@@ -4,7 +4,7 @@ Last updated: 30 Dec 2026
 
 The Wedding Desk is a free website where Indian couples and their families plan every wedding event in one place. Guests won't need an account: they will use a private link to see their invitation, reply, watch the live stream and share photos.
 
-**Right now:** the home page, sign-up, login, logout, forgotten passwords, creating a wedding, planning its events, keeping its task list and adding a team work on a developer's computer. The site isn't online yet, and the other planning features are still to be built.
+**Right now:** the home page, sign-up, login, logout, forgotten passwords, creating a wedding, planning its events, keeping its task list, recording expenses, saving vendors and adding a team work on a developer's computer. The site isn't online yet, and the other planning features are still to be built.
 
 ## Progress
 
@@ -15,7 +15,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 | – | Home page | Done |
 | 1 | Project setup, database, login and permissions | In progress: login and password reset work; confirming an email after sign-up is left, and can wait for now |
 | 2 | Wedding setup, team, events and schedule | Done, except the couple photo and love story, which come later |
-| 3 | Tasks, expenses, vendors and dashboard | In progress: tasks work; the dashboard shows the countdown, upcoming events and tasks; expenses and vendors are left |
+| 3 | Tasks, expenses, vendors and dashboard | Done, except the dashboard's figures for invited families and replies, which come with step 4 |
 | 4 | Family invitations, private links and RSVP | Not started |
 | 5 | Batch email and 2-day reminders | Not started |
 | 6 | Wedding website, themes and live stream | Not started |
@@ -106,11 +106,28 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Deleting an event** keeps the tasks linked to it, without the link.
 - **Not included yet:** reminders about tasks.
 
+### Expenses
+
+- **Where:** "Expenses" in the side menu opens `/weddings/[id]/expenses`, for the bride, groom and admins. Managers don't see it, get "Page not found" at its address, and are refused if they try to change an expense.
+- **An expense:** the amount paid, a category and the date paid are required. A note is optional. The date is today or earlier where the wedding is, up to 5 years back.
+- **Categories:** 13 ready-made ones, shared with vendors, or the wedding's own. The capitals of an own category can be corrected while only one expense or vendor uses it. Adding an own category hasn't been tested in Safari yet.
+- **The page:** the total spent, the amount for each category, and every payment by month, the latest first. Choosing a category shows only its payments.
+- **Adding and editing:** in a panel at the side, or the full screen on a phone. Deleting asks first. Leaving with unsaved changes asks first, and a half-typed amount or date gets a message. Adding the same payment twice asks first.
+- **Two people at once:** nobody's save silently undoes someone else's, here and in vendors.
+- **Not in version 1:** budgets, balance due, bill photos, online payments, and linking a payment to a vendor.
+
+### Vendors
+
+- **Where:** "Vendors" in the side menu opens `/weddings/[id]/vendors`, for the whole wedding team.
+- **A vendor:** a name, category and phone number are required. A note is optional. Numbers of the wrong length, and ones that are already saved, are refused with a message.
+- **The page:** a card for each vendor, by name, that can be filtered by category. Tapping the phone number or "Call" starts a call. Tapping the rest of the card opens it for editing or deleting.
+- **Not in version 1:** searching for vendors, ratings and bookings.
+
 ### Dashboard screen
 
 - **Where:** `/weddings/[id]`, for the wedding's team only. It has its own layout for phones.
-- **Works now:** the couple's names, city, date and countdown, the next three events that aren't over yet, the number of unfinished and overdue tasks, the next three tasks, the person's name and role, and logging out. People in several weddings' teams can also switch between them.
-- **Not included yet:** families invited, total spent and replies say "Opening soon" and show no figures. Their menu items are greyed out with "Soon" until each page is built.
+- **Works now:** the couple's names, city, date and countdown, the next three events that aren't over yet, the total spent, the number of vendors, the number of unfinished and overdue tasks, the next three tasks, the person's name and role, and logging out. People in several weddings' teams can also switch between them.
+- **Not included yet:** replies say "Opening soon", and a figure for the families invited comes with invitations. Menu items for pages that aren't built are greyed out with "Soon".
 - **Managers** don't see the total spent card, or Expenses and Team in the menu.
 
 ### Project setup
@@ -119,11 +136,11 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Database:** the connection, a local database for development, and the indexes (fast lookups and no-duplicate rules) for all 14 planned collections. After the change for events, run `npm run db:indexes` once.
 - **Permissions:** the check for who may do what in a wedding, such as keeping managers out of expenses. The dashboard uses it.
 - **Input checks:** shared checks for text, money, dates and IDs, with clear error messages.
-- **Automatic tests:** they cover the database, accounts, password reset, the team, emails, weddings, events, tasks, permissions, input checks and error handling.
+- **Automatic tests:** they cover the database, accounts, password reset, the team, emails, weddings, events, tasks, expenses, vendors, permissions, input checks and error handling.
 
 ## What is next
 
-- **Step 3:** vendors and expenses, then their cards on the dashboard.
+- **Step 4:** family invitations, private links and RSVP.
 - **Step 1:** confirming an email after sign-up. The product owner decided it can wait.
 
 ## Still to decide or do before launch

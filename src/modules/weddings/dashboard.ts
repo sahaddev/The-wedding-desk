@@ -15,8 +15,8 @@ export type Dashboard = {
 const ROLES_BY_IMPORTANCE: readonly Role[] = ["bride", "groom", "admin", "manager"];
 
 /**
- * What the dashboard and the menu show. Events and tasks come from their own modules.
- * Invitations and expenses add their figures here when they are built. The total spent must then be left out for managers.
+ * What the dashboard and the menu show. The figures come from their own modules. The total
+ * spent is read only when `seesExpenses` is true, so managers never receive it.
  */
 export async function getDashboard(
   userId: ObjectId,

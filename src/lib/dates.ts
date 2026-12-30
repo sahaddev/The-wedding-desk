@@ -43,6 +43,15 @@ export function latestWeddingDay(today = indianToday()): string {
   return isCalendarDay(day) ? day : day.replace("02-29", "02-28");
 }
 
+/** How far back a payment can be. It stops a mistyped year, such as 2006. */
+export const PAYMENT_YEARS_BACK = 5;
+
+/** The first day a payment can have, like `2022-02-14`. */
+export function earliestPaymentDay(today: string): string {
+  const day = `${Number(today.slice(0, 4)) - PAYMENT_YEARS_BACK}${today.slice(4)}`;
+  return isCalendarDay(day) ? day : day.replace("02-29", "02-28");
+}
+
 const longDay = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
   month: "long",
@@ -54,6 +63,16 @@ const longDay = new Intl.DateTimeFormat("en-IN", {
 export function formatDay(day: string): string {
   return longDay.format(new Date(`${day}T00:00:00Z`));
 }
+
+const longMonth = new Intl.DateTimeFormat("en-IN", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** `2027-02-14` becomes `February 2027`. */
+export const formatMonth = (day: string) =>
+  longMonth.format(new Date(`${day}T00:00:00Z`));
 
 const shortMonth = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
 

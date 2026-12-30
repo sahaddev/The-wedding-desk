@@ -39,6 +39,7 @@ import { QuestionDialog } from "../../question-dialog";
 import { send } from "../../send";
 import { UnsavedGuard, useUnfinished } from "../../unsaved-guard";
 import { Icon } from "../icons";
+import { useStillOpen } from "../use-still-open";
 import {
   createTaskAction,
   deleteTaskAction,
@@ -78,7 +79,7 @@ export function TaskPanel({
   today: string;
   tasksPage: string;
   onClose: () => void;
-  /** After a change is saved. The message is for screen readers. */
+  /** After a change is saved, if the panel is still open. The message is for screen readers. */
   onDone: (message: string, respelled?: Respelled | null) => void;
 }) {
   // What the form started from. The server only saves over these details.
@@ -91,6 +92,7 @@ export function TaskPanel({
   const [banner, setBanner] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
   const mayStart = useOneAtATime(pending);
+  const isStillOpen = useStillOpen();
   const [taskId] = useState(() => saved?.id ?? newId());
   const form = useFocusFirstError(mistakes);
   const panel = useRef<HTMLDialogElement>(null);
@@ -136,6 +138,7 @@ export function TaskPanel({
           ? updateTaskAction(weddingId, saved.id, { ...details, opened: base })
           : createTaskAction(weddingId, { ...details, taskId }),
       );
+      if (!isStillOpen()) return;
       if (result.ok) {
         return startTransition(() =>
           onDone(saved ? "Changes saved" : "Task added", result.data?.respelled),
@@ -309,7 +312,7 @@ export function TaskPanel({
           ref={deleteQuestion}
           weddingId={weddingId}
           taskId={saved.id}
-          onDeleted={() => onDone("Task deleted")}
+          onDeleted={() => isStillOpen() && onDone("Task deleted")}
         />
       )}
       <UnsavedGuard when={hasChanges} />

@@ -1,5 +1,7 @@
 import { formatShortDay } from "@/lib/dates";
 
+export { nameKey } from "@/lib/name-key";
+
 export const STATUS_NAMES = {
   todo: "To do",
   in_progress: "In progress",
@@ -41,10 +43,6 @@ export const STARTER_TASKS = {
 export type StarterTask = keyof typeof STARTER_TASKS;
 
 export const STARTER_KEYS = Object.keys(STARTER_TASKS) as [StarterTask, ...StarterTask[]];
-
-/** Two spellings of a name that differ only in capitals or spaces are one person. */
-export const nameKey = (name: string) =>
-  name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 const SOON_IN_DAYS = 14;

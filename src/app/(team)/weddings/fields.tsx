@@ -91,6 +91,8 @@ export function DateField({
   name,
   label,
   today,
+  min = today,
+  max = latestWeddingDay(today),
   initial,
   edited,
   disabled = false,
@@ -100,6 +102,9 @@ export function DateField({
   name: string;
   label: string;
   today: string;
+  /** The first and last day to offer. Without them, from today to a few years ahead. */
+  min?: string;
+  max?: string;
   initial: string;
   edited?: boolean;
   disabled?: boolean;
@@ -118,8 +123,8 @@ export function DateField({
           id={name}
           name={name}
           type="date"
-          min={today}
-          max={latestWeddingDay(today)}
+          min={min}
+          max={max}
           value={day}
           onChange={(event) => setDay(event.target.value)}
           disabled={disabled}

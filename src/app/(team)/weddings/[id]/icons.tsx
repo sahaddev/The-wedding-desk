@@ -97,6 +97,9 @@ const shapes = {
       <path d="M12 11v5M12 8v.01" />
     </>
   ),
+  phone: (
+    <path d="M7.5 4H5.6A1.6 1.6 0 0 0 4 5.7C4.5 13.5 10.5 19.5 18.3 20a1.6 1.6 0 0 0 1.7-1.6v-2.4l-4.2-1.6-1.7 2a12.5 12.5 0 0 1-6.5-6.5l2-1.7z" />
+  ),
   edit: <path d="M5 19l1-4L16.5 4.5l3 3L9 18z" />,
 } satisfies Record<string, ReactNode>;
 
