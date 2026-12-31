@@ -15,7 +15,14 @@ import { LeaveButton } from "./leave-wedding";
 import { PhoneMenu } from "./phone-menu";
 
 type Section =
-  "dashboard" | "events" | "tasks" | "invitations" | "vendors" | "expenses" | "team";
+  | "dashboard"
+  | "events"
+  | "tasks"
+  | "invitations"
+  | "vendors"
+  | "expenses"
+  | "website"
+  | "team";
 
 type MenuProps = {
   dashboard: Dashboard;
@@ -118,8 +125,19 @@ function Menu({
               current={section === "expenses" && (isInner ? "true" : "page")}
             />
           )}
-          <NotOpenYet icon="website" label="Website" />
-          <NotOpenYet icon="liveStream" label="Live stream" />
+          <MenuLink
+            href={`/weddings/${wedding.id}/website`}
+            icon="website"
+            label="Website"
+            current={section === "website" && (isInner ? "true" : "page")}
+          />
+          {/* A part of the Website page, so it is never the current page itself. */}
+          <MenuLink
+            href={`/weddings/${wedding.id}/website#live-stream`}
+            icon="liveStream"
+            label="Live stream"
+            current={false}
+          />
           {seesTeam && (
             <MenuLink
               href={`/weddings/${wedding.id}/team`}

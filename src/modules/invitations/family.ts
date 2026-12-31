@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { countdown, nowIn } from "@/lib/dates";
+import { nowIn } from "@/lib/dates";
 import { objectId } from "@/lib/ids";
 import { countAttempt } from "@/lib/rate-limits";
 import { AppError } from "@/lib/result";
@@ -8,7 +8,7 @@ import { HOME_TIME_ZONE, zoneLetters } from "@/lib/time-zones";
 import { parseInput } from "@/lib/validation";
 import { readEvents } from "@/modules/events/events";
 import { hasStarted, isNextDayStep } from "@/modules/events/times";
-import { readCoupleDetails } from "@/modules/weddings/weddings";
+import { readFamilyWebsite } from "@/modules/weddings/website";
 import { type InvitationRecord, invitations } from "./records";
 import { type FamilyPage, MAX_PEOPLE, type Reply, type ReplyStatus } from "./types";
 
@@ -28,18 +28,14 @@ export async function getFamilyPage(
 ): Promise<FamilyPage | null> {
   const record = await findByToken(token);
   if (!record) return null;
-  const [couple, { events, timeZone }] = await Promise.all([
-    readCoupleDetails(record.weddingId),
+  const [website, { events, timeZone }] = await Promise.all([
+    readFamilyWebsite(record.weddingId),
     readEvents(record.weddingId),
   ]);
   const localNow = nowIn(timeZone, now);
   return {
     familyName: record.familyName,
-    brideName: couple.brideName,
-    groomName: couple.groomName,
-    weddingDate: couple.weddingDate,
-    city: couple.city,
-    countdown: couple.weddingDate && countdown(couple.weddingDate, timeZone, now),
+    ...website,
     events: events
       .filter(({ id }) => record.eventIds.some((invited) => invited.equals(id)))
       .map((event) => {

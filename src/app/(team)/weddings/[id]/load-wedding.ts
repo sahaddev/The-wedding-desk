@@ -23,6 +23,8 @@ import type { TeamMember } from "@/modules/team/types";
 import type { Vendor } from "@/modules/vendors/types";
 import { countVendors, getVendorChoices, getVendors } from "@/modules/vendors/vendors";
 import { type Dashboard, getDashboard } from "@/modules/weddings/dashboard";
+import { getWebsiteSettings } from "@/modules/weddings/website";
+import type { WebsiteSettings } from "@/modules/weddings/website-types";
 import { getWedding, type Wedding } from "@/modules/weddings/weddings";
 
 const HIDDEN = ["NOT_FOUND", "NOT_ALLOWED"];
@@ -91,6 +93,10 @@ export function loadVendorCount(params: Params): Promise<number> {
 /** Every family, and the events they can be invited to. */
 export function loadInvitations(params: Params) {
   return load(params, getInvitations);
+}
+
+export function loadWebsite(params: Params): Promise<WebsiteSettings> {
+  return load(params, getWebsiteSettings);
 }
 
 /** What deleting an event would take from families. */

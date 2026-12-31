@@ -3,6 +3,18 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Icon } from "@/app/(team)/weddings/[id]/icons";
 import { cardClass } from "@/app/_home/ui";
+import { Countdown } from "@/app/_site/countdown";
+import { Jaali } from "@/app/_site/decor";
+import {
+  Frame,
+  initials,
+  MadeWith,
+  Names,
+  SiteHeading,
+  SitePage,
+  Story,
+  WatchLive,
+} from "@/app/_site/site";
 import { RefreshOnReturn } from "@/app/refresh-on-return";
 import {
   formatClockTime,
@@ -12,8 +24,8 @@ import {
 } from "@/lib/dates";
 import { getFamilyPage } from "@/modules/invitations/family";
 import type { FamilyEvent } from "@/modules/invitations/types";
+import { isClassic } from "@/themes/themes";
 import { EventList } from "./event-list";
-import { ArchFrame, MadeWith } from "./parts";
 import { ReplyForm } from "./reply-form";
 
 // It names nobody, because chat apps and browsers keep a page's title.
@@ -24,54 +36,68 @@ export const metadata: Metadata = {
   referrer: "no-referrer", // the address holds a secret
 };
 
-/** One family's invitation. It opens without an account. */
+/**
+ * One family's private page, which opens without an account: their invitation and replies,
+ * then the couple's website. It works before the website is published.
+ */
 export default async function FamilyInvitationPage({ params }: PageProps<"/i/[token]">) {
   await connection();
   const { token } = await params;
-  const page = await getFamilyPage(token);
+  const now = new Date();
+  const page = await getFamilyPage(token, now);
   if (!page) notFound();
-  const { familyName, brideName, groomName, weddingDate, city, countdown, events } = page;
+  const { theme, familyName, brideName, groomName, weddingDate, city, events } = page;
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-120 flex-col px-4 pt-6 md:max-w-180 md:px-6 md:pt-12">
-      <ArchFrame>
-        <p className="text-main font-medium wrap-anywhere">Dear {familyName}</p>
-        <span aria-hidden className="bg-bronze/40 my-5 h-px w-10" />
-        <p className="text-muted max-w-58 text-[15px] leading-6 text-balance md:max-w-none md:text-base">
-          With joy, we invite you to the wedding of
-        </p>
-        <h1 className="text-main mt-5 font-serif text-[36px] leading-11 tracking-tight text-balance wrap-anywhere md:text-[52px] md:leading-15">
-          {brideName} &amp; {groomName}
-        </h1>
-        <p className="text-body mt-5 text-balance wrap-anywhere">
-          {weddingDate ? `${formatDay(weddingDate)}, ${city}` : city}
-        </p>
-        {countdown && (
-          <p className="border-bronze/40 bg-section text-bronze mt-7 rounded-full border px-4 py-1.5 text-sm leading-5 font-medium">
-            {countdown}
-          </p>
-        )}
-      </ArchFrame>
-
-      <section aria-labelledby="events-title" className="mt-12">
-        <h2
-          id="events-title"
-          className="text-main text-center font-serif text-2xl leading-8 text-balance"
+    <SitePage theme={theme}>
+      <main
+        className={`mx-auto flex w-full max-w-120 grow flex-col gap-14 px-4 md:max-w-180 md:gap-20 md:px-6 ${theme === "red-gold" ? "pt-16 md:pt-24" : "pt-6 md:pt-12"}`}
+      >
+        <Frame
+          theme={theme}
+          shape="wideArch"
+          className="px-5 pt-20 pb-12 md:px-16 md:pt-24 md:pb-16"
         >
-          {events.length > 0
-            ? "You’re invited to"
-            : "The details of the celebrations will appear here"}
-        </h2>
-        <EventList
-          items={events.map((event) => ({
-            id: event.id,
-            name: event.name,
-            card: <EventCard token={token} event={event} weddingDate={weddingDate} />,
-          }))}
-        />
-      </section>
-      <MadeWith />
-      <RefreshOnReturn />
-    </main>
+          {theme === "modern" && <Jaali className="mb-7 size-10" />}
+          <p className="text-muted max-w-58 text-balance wrap-anywhere md:max-w-100">
+            Dear {familyName}, you’re invited
+          </p>
+          <p
+            aria-hidden
+            className={`site-title mt-7 text-xl leading-7 ${isClassic(theme) ? "border-gold bg-section text-names flex size-17 items-center justify-center rounded-full border text-lg whitespace-nowrap" : "text-bronze tracking-[0.08em]"}`}
+          >
+            {initials(brideName, groomName)}
+          </p>
+          <Names brideName={brideName} groomName={groomName} className="mt-3" />
+          <span aria-hidden className="bg-bronze/50 my-6 h-px w-12" />
+          <p className="text-body font-medium text-balance wrap-anywhere">
+            {weddingDate ? `${formatDay(weddingDate)}, ${city}` : city}
+          </p>
+        </Frame>
+
+        <section aria-labelledby="events-title">
+          <SiteHeading theme={theme} id="events-title">
+            {events.length > 0
+              ? "Your events"
+              : "The details of the celebrations will appear here"}
+          </SiteHeading>
+          <EventList
+            items={events.map((event) => ({
+              id: event.id,
+              name: event.name,
+              isClosed: event.isClosed,
+              card: <EventCard token={token} event={event} weddingDate={weddingDate} />,
+            }))}
+          />
+        </section>
+        <Story site={page} />
+        {page.daySpan && (
+          <Countdown daySpan={page.daySpan} now={now.getTime()} look="line" />
+        )}
+        <WatchLive site={page} place="family" />
+        <MadeWith />
+        <RefreshOnReturn />
+      </main>
+    </SitePage>
   );
 }
 
@@ -95,7 +121,7 @@ function EventCard({
         <div className="min-w-0">
           <h3
             id={`event-${id}`}
-            className="text-main font-serif text-[28px] leading-9 wrap-anywhere"
+            className="site-title text-names text-[28px] leading-9 wrap-anywhere"
           >
             {name}
           </h3>
@@ -122,7 +148,7 @@ function EventCard({
               rel="noopener noreferrer"
               className="text-main hover:text-heading decoration-bronze/60 -my-1 inline-flex items-center gap-1 py-2 text-[15px] leading-5 font-medium underline underline-offset-4"
             >
-              Open in Maps
+              Open map
               <Icon name="open" className="size-4" />
             </a>
           )}

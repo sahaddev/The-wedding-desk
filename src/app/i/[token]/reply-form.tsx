@@ -12,7 +12,6 @@ import { send } from "@/app/(team)/weddings/send";
 import { Icon } from "@/app/(team)/weddings/[id]/icons";
 import { ErrorBanner, FieldError } from "@/app/(auth)/form-parts";
 import { useOneAtATime } from "@/app/one-at-a-time";
-import { useUnsaved } from "@/app/unsaved";
 import {
   type FamilyEvent,
   MAX_PEOPLE,
@@ -152,15 +151,6 @@ function Questions({
   const hasNewReply =
     reply !== null &&
     (reply.status !== first?.status || reply.headcount !== first.headcount);
-  useUnsaved(isUnsent);
-
-  // Someone can choose an answer and think that this was all.
-  useEffect(() => {
-    if (!isUnsent) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [isUnsent]);
 
   function choose(next: ReplyStatus, nextCount = count) {
     setStatus(next);
@@ -209,7 +199,7 @@ function Questions({
   }
 
   const stepClass =
-    "border-line bg-card text-main hover:border-main focus-visible:outline-main disabled:text-placeholder flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:hover:border-line";
+    "border-line bg-card text-main hover:border-main focus-visible:outline-main disabled:text-placeholder flex size-11 shrink-0 items-center justify-center rounded-round border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:hover:border-line";
 
   return (
     <form onSubmit={submit} noValidate className="border-line/60 border-t pt-5">

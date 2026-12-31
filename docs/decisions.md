@@ -10,6 +10,29 @@ Where a decision here differs from the PRD, system design, database design or AP
 - **Photos on the general link:** show only the couple photo.
 - **Before publishing:** family links and the live link work before the website is published.
 - **New weddings:** each gets a generated website address and a default theme.
+
+Decided by the product owner on 31 Dec 2026:
+
+- **Themes:** all four from the start: Green and Gold, Red and Gold, Soft Floral and Modern. The couple photo waits for the photo gallery.
+- **A family's private link:** it opens one page, with the invitation and replies first, then the story, the countdown and the live stream.
+
+Proposed to the product owner on 31 Dec 2026, without an objection so far:
+
+- **Address:** made from the couple's names, like `tanya-vikram`. If that is taken, the wedding's year is added, and then a few random letters. It can be changed until the website is published.
+- **The chosen theme** also changes the families' invitation pages.
+
+These were chosen by Claude while building, on 31 Dec 2026. The product owner can change them:
+
+- **Where it is:** the website is at `/w/[address]` and the live page at `/w/[address]/live`.
+- **Countdown:** it counts to midnight at the start of the wedding day, where the wedding is, because the real start time is private. On the day it says "Today is the day". After that, or without a date, it is hidden.
+- **What the website doesn't show:** the city, besides the event details.
+- **Changing the address after publishing:** possible only by unpublishing first, which the page allows. The old address then stops working, for the live page too.
+- **Search engines:** told to stay away from the website and the live page.
+- **Live page:** without a video it says that the stream isn't ready yet, or, after the wedding day, that there is no video. "Back to the website" shows only while the website is published. "Watch live" always shows on the website and the families' pages.
+- **YouTube links:** only links to one video, Shorts included. A link to a channel is refused. The player comes from YouTube's address with fewer cookies.
+- **Story:** up to 3,000 characters, where some designs show 300 or 500. The heading can have 60. Without a story, that part is hidden.
+- **Publishing:** the question shows the full address, because it can't change while the website is published. If someone publishes while a teammate is typing a new address, the saved address comes back and their other changes stay. Publishing is refused while there are unsaved changes, or when someone else has just changed the website.
+- **Designs:** the date and other small gold, rose or copper text is darker than in the designs, so it is easy to read. A family still sends one reply for each event, where the designs show one button for all of them. The passcode, page sections, travel details, other theme names and "LIVE" label that some screens show were left out.
 - **YouTube:** send it only the site's domain, never a private link.
 
 ## Email and reminders
@@ -156,6 +179,7 @@ These were chosen by Claude while building, on 30 Dec 2026. The product owner ca
 - **An answer that can't be saved:** if the event starts or is taken away while a family is answering, the page says that it wasn't saved and asks them to call the family.
 - **Two people in one family answering:** they share one link, so an answer never silently replaces one that its sender hasn't seen. The page shows the newer reply and keeps the unsent answer, which can then be sent again to replace it.
 - **The same number at the same moment:** when two people save it together, for families or for vendors, only one save goes through. The check and the save take turns for each wedding, by a write to the wedding's record. A unique index was not used, because numbers that are already shared would stop it from being created.
+- **Leaving with an unsent answer:** the family's page asks first, such as when someone taps "Watch live".
 - **Coming back to an open page:** the invitations page and a family's page bring themselves up to date, but not while something is typed and unsaved, or without a connection.
 - **Leaving during a save:** the save still finishes, but the person stays on the page they went to.
 - **A family without any event:** its link can't be shared until the team chooses an event.

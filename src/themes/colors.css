@@ -19,5 +19,104 @@
   --color-error-deep: #93000a;
   --color-mint: #82baa5;
   --color-mint-light: #b5efd8;
-  --shadow-soft: 0 12px 32px -8px rgb(14 75 59 / 0.06);
+  --color-names: #0e4b3b; /* the couple's names and other large lettering */
+  --color-marigold: #e07a22; /* the flowers of the Red and Gold garland */
+  /* Tailwind copies a shadow's value into its class, so a theme changes this variable. */
+  --shadow-soft: var(--site-shadow);
+  --radius-round: 999px;
+}
+
+:root {
+  --site-shadow: 0 12px 32px -8px rgb(14 75 59 / 0.06);
+}
+
+/* A couple's theme. It changes the same colours for everything inside a page that has
+   `data-theme`, so the pages themselves don't know which theme they are in. The colours
+   above are the Green and Gold theme. Small text keeps a contrast of at least 4.5. */
+[data-theme] {
+  --site-heading: var(--font-noto-serif);
+  --site-heading-weight: 400;
+  --site-heading-tracking: -0.01em;
+  --site-names: var(--font-noto-serif);
+  --site-names-weight: 400;
+  --site-names-tracking: -0.015em;
+  --site-names-scale: 1;
+}
+
+[data-theme="red-gold"] {
+  --color-page: #fbf6ee;
+  --color-section: #f5ede0;
+  --color-card: #fffdf9;
+  --color-chip: #f2e8d5;
+  --color-line: #e2ceae;
+  --color-main: #6b1d2f;
+  --color-heading: #541524;
+  --color-body: #2c161b;
+  --color-muted: #593e43;
+  --color-bronze: #856514;
+  --color-gold: #c59b27;
+  --color-gold-light: #f3e3b8;
+  --color-placeholder: #7d6468;
+  --color-mint: #3b6e44;
+  --color-mint-light: #dbe6d3;
+  --color-names: #6b1d2f;
+  --site-shadow: 0 12px 32px -8px rgb(107 29 47 / 0.12);
+  --site-heading: var(--font-cormorant);
+  --site-heading-weight: 600;
+  --site-names: var(--font-cormorant);
+  --site-names-weight: 600;
+  --site-names-scale: 1.1;
+}
+
+[data-theme="soft-floral"] {
+  --color-page: #fdf7f8;
+  --color-section: #faf2f3;
+  --color-chip: #f3e8ea;
+  --color-line: #e0cbcf;
+  --color-main: #a55a66;
+  --color-heading: #7a424b;
+  --color-body: #2d2224;
+  --color-muted: #5c4b4e;
+  --color-bronze: #5b735c;
+  --color-gold: #e8b4bc;
+  --color-gold-light: #f5e1e4;
+  --color-placeholder: #806b6f;
+  --color-mint: #7a947b;
+  --color-mint-light: #dce6dc;
+  --color-names: #b76e79;
+  --site-shadow: 0 12px 32px -8px rgb(183 110 121 / 0.12);
+  --site-heading: var(--font-cormorant);
+  --site-heading-weight: 500;
+  --site-names: var(--font-great-vibes);
+  --site-names-tracking: 0;
+  --site-names-scale: 1.25;
+}
+
+[data-theme="modern"] {
+  --color-page: #ffffff;
+  --color-section: #f8fafc;
+  --color-chip: #f1f5f9;
+  --color-line: #cbd5e1;
+  --color-main: #0f172a;
+  --color-heading: #13203b;
+  --color-body: #0f172a;
+  --color-muted: #475569;
+  --color-bronze: #a85c35;
+  --color-gold: #b86b43;
+  --color-gold-light: #f6e3d8;
+  --color-placeholder: #64748b;
+  --color-mint: #94a3b8;
+  --color-mint-light: #e2e8f0;
+  --color-names: #0f172a;
+  --site-shadow: 0 0 0 0 transparent;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-round: 0;
+  --site-heading: var(--font-jakarta);
+  --site-heading-weight: 600;
+  --site-heading-tracking: -0.02em;
+  --site-names: var(--font-jakarta);
+  --site-names-weight: 600;
+  --site-names-tracking: -0.03em;
+  --site-names-scale: 1.12;
 }

@@ -7,7 +7,7 @@ import {
   type ObjectId,
 } from "mongodb";
 import { z } from "zod";
-import { getCollection, withTransaction } from "@/lib/db/client";
+import { withTransaction } from "@/lib/db/client";
 import { objectId } from "@/lib/ids";
 import { requirePermission } from "@/lib/permissions";
 import { AppError } from "@/lib/result";
@@ -27,32 +27,8 @@ import {
   listMemberships,
   type Role,
 } from "@/modules/team/memberships";
-
-type WeddingRecord = {
-  slug: string;
-  brideName: string;
-  groomName: string;
-  weddingDate: string | null; // empty until the couple decides
-  city: string;
-  // Weddings from before the edit page asked for these don't have them.
-  startTime?: string | null;
-  timeZone?: TimeZone;
-  venue?: string | null;
-  address?: string | null;
-  mapUrl?: string | null;
-  story: string | null;
-  couplePhotoKey: string | null;
-  theme: string;
-  published: boolean;
-  youtubeVideoId: string | null;
-  customExpenseCategories: string[];
-  storageUsedBytes: number;
-  storageLimitBytes: number;
-  createdAt: Date;
-  updatedAt: Date;
-  /** Only there to be written by `inTurn`. */
-  lastTurnAt?: Date;
-};
+import { DEFAULT_THEME } from "@/themes/themes";
+import { type WeddingRecord, weddings } from "./records";
 
 /** What onboarding asks. */
 export type FirstDetails = {
@@ -76,10 +52,6 @@ export type WeddingDetails = FirstDetails & {
 
 export type Wedding = WeddingDetails & { id: string };
 
-const weddings = () => getCollection<WeddingRecord>("weddings");
-
-// Stands for the first of the 4 themes, which get their names when they are designed.
-const DEFAULT_THEME = "theme-1";
 const STORAGE_LIMIT_BYTES = 2 * 1024 ** 3;
 
 const ROLES_OF_CREATOR = {
@@ -135,8 +107,8 @@ export async function createWedding(
 ): Promise<{ weddingId: string }> {
   const { weddingId, creatorIs, ...details } = parseInput(createWeddingInput, input);
   const now = new Date();
-  try {
-    await withTransaction(async (transaction) => {
+  const create = (slug: string) =>
+    withTransaction(async (transaction) => {
       // Two different forms sent at the same moment can't both pass the check below.
       await holdAccount(userId, transaction);
       const mine = await listMemberships(userId, transaction);
@@ -156,7 +128,8 @@ export async function createWedding(
           venue: null,
           address: null,
           mapUrl: null,
-          slug: generateSlug(details.brideName, details.groomName),
+          slug,
+          storyTitle: null,
           story: null,
           couplePhotoKey: null,
           theme: DEFAULT_THEME,
@@ -172,6 +145,14 @@ export async function createWedding(
       );
       await addFirstMember(weddingId, userId, ROLES_OF_CREATOR[creatorIs], transaction);
     });
+  try {
+    try {
+      await create(await findFreeSlug(details));
+    } catch (error) {
+      if (!isTakenSlug(error)) throw error;
+      // Another couple with the same names got it a moment earlier.
+      await create(randomSlug(details));
+    }
   } catch (error) {
     const isDuplicate = error instanceof MongoServerError && error.code === 11000;
     if (!isDuplicate) throw error;
@@ -276,17 +257,6 @@ export async function readCoupleNames(
   );
   if (!record) throw new AppError("NOT_FOUND", "We couldn’t find that wedding.");
   return { brideName: record.brideName, groomName: record.groomName };
-}
-
-/** For a family's invitation. The exact time and place come from their events instead. */
-export async function readCoupleDetails(weddingId: ObjectId): Promise<FirstDetails> {
-  const record = await weddings().findOne(
-    { _id: weddingId },
-    { projection: { brideName: 1, groomName: 1, weddingDate: 1, city: 1 } },
-  );
-  if (!record) throw new AppError("NOT_FOUND", "We couldn’t find that wedding.");
-  const { brideName, groomName, weddingDate, city } = record;
-  return { brideName, groomName, weddingDate, city };
 }
 
 /** The details that the Wedding event shows and changes too. They are saved only here. */
@@ -396,14 +366,41 @@ function toWedding(
   };
 }
 
-const SLUG_CHARACTERS = "abcdefghjkmnpqrstuvwxyz23456789"; // none that look alike
+/** Someone else's website has this address already. */
+export const isTakenSlug = (error: unknown) =>
+  error instanceof MongoServerError &&
+  error.code === 11000 &&
+  Object.hasOwn((error.keyPattern as object | undefined) ?? {}, "slug");
 
 /**
- * A website address such as `ananya-kabir-7kq2xd`. The ending keeps couples with the
- * same names apart. Names in other scripts have no simple Latin form, so they become
- * `wedding-7kq2xd`. The team can change the address later.
+ * A website address such as `ananya-kabir`, or `ananya-kabir-2027` when another couple has
+ * that one. The team can change it until the website is published.
  */
-function generateSlug(brideName: string, groomName: string): string {
+async function findFreeSlug(details: FirstDetails): Promise<string> {
+  const names = slugNames(details);
+  if (!names) return randomSlug(details);
+  const { weddingDate } = details;
+  const wanted = [names, ...(weddingDate ? [`${names}-${weddingDate.slice(0, 4)}`] : [])];
+  const taken = await weddings()
+    .find({ slug: { $in: wanted } }, { projection: { slug: 1 } })
+    .toArray();
+  const free = wanted.find((slug) => !taken.some((other) => other.slug === slug));
+  return free ?? randomSlug(details);
+}
+
+const SLUG_CHARACTERS = "abcdefghjkmnpqrstuvwxyz23456789"; // none that look alike
+
+/** An address that nobody has, such as `ananya-kabir-7kq2xd`. */
+function randomSlug(details: FirstDetails): string {
+  const ending = Array.from(
+    { length: 6 },
+    () => SLUG_CHARACTERS[randomInt(SLUG_CHARACTERS.length)],
+  ).join("");
+  return `${slugNames(details) ?? "wedding"}-${ending}`;
+}
+
+/** `ananya-kabir`, or `null` for names in other scripts, which have no simple Latin form. */
+function slugNames({ brideName, groomName }: FirstDetails): string | null {
   const names = [brideName, groomName].map((name) =>
     name
       .normalize("NFKD")
@@ -413,9 +410,5 @@ function generateSlug(brideName: string, groomName: string): string {
       .slice(0, 30)
       .replace(/^-+|-+$/g, ""),
   );
-  const ending = Array.from(
-    { length: 6 },
-    () => SLUG_CHARACTERS[randomInt(SLUG_CHARACTERS.length)],
-  ).join("");
-  return [...(names.every(Boolean) ? names : ["wedding"]), ending].join("-");
+  return names.every(Boolean) ? names.join("-") : null;
 }

@@ -1,3 +1,5 @@
+import type { WebsiteContent } from "@/modules/weddings/website-types";
+
 /** The most people one reply can hold. It only stops mistakes, such as a phone number. */
 export const MAX_PEOPLE = 500;
 
@@ -57,12 +59,8 @@ export type FamilyEvent = {
 };
 
 /** Everything a family's page shows. Whatever is here reaches people without an account. */
-export type FamilyPage = {
+export type FamilyPage = WebsiteContent & {
   familyName: string;
-  brideName: string;
-  groomName: string;
-  weddingDate: string | null;
   city: string;
-  countdown: string | null;
   events: FamilyEvent[];
 };

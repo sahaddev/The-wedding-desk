@@ -444,7 +444,11 @@ describe("the family's page", () => {
       groomName: "Kabir",
       weddingDate: inDays(100),
       city: "Kochi",
-      countdown: "100 days to go",
+      theme: "green-gold",
+      daySpan: { startsAt: expect.any(Number), endsAt: expect.any(Number) },
+      storyTitle: "Our story",
+      story: null,
+      livePath: "/w/ananya-kabir/live",
       events: [
         {
           id: sangeet,

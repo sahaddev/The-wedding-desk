@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { UnsavedGuard } from "@/app/(team)/weddings/unsaved-guard";
 import { ErrorBanner } from "@/app/(auth)/form-parts";
 import type { FamilyEvent, ReplyStatus } from "@/modules/invitations/types";
 
@@ -39,7 +40,7 @@ export function useDraft(eventId: string) {
 export const isSaved = (draft: Draft, reply: FamilyEvent["reply"]) =>
   draft.status === reply?.status && draft.headcount === reply.headcount;
 
-type Item = { id: string; name: string; card: ReactNode };
+type Item = { id: string; name: string; isClosed: boolean; card: ReactNode };
 
 /**
  * The events of an invitation. The team can take one away while a family is answering
@@ -70,8 +71,19 @@ export function EventList({ items }: { items: Item[] }) {
     setKnown(rows);
   }
 
+  // An answer that can't be sent any more isn't worth staying for.
+  const isUnsent = items.some(({ id, isClosed }) => !isClosed && drafts.has(id));
+
   return (
     <Drafts value={shared}>
+      <UnsavedGuard
+        when={isUnsent}
+        title="Leave without sending your reply?"
+        stay="Stay here"
+        goOn="Leave without sending"
+      >
+        The family won’t get the answer you chose. Press “Send reply” first.
+      </UnsavedGuard>
       <ul className="mt-6 space-y-6">
         {rows.map(({ id, name, card, isGone }) => (
           <li key={id}>

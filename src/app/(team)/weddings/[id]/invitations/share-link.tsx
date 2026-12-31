@@ -1,78 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import type { ComponentProps } from "react";
 import { whatsAppLink } from "@/lib/whatsapp";
 import type { Invitation } from "@/modules/invitations/types";
+import { buttonClass, CopyButton, type ButtonLook } from "../copy-button";
 import { Icon } from "../icons";
-
-const looks = {
-  primary: "bg-main text-card hover:bg-heading py-3.5",
-  outline:
-    "border-main/40 text-heading hover:border-heading hover:bg-section border py-3.5",
-  row: "border-main/40 text-heading hover:border-heading hover:bg-section border py-2.5",
-};
-
-const buttonClass = (look: keyof typeof looks) =>
-  `focus-visible:outline-main relative z-1 flex items-center justify-center gap-2 rounded-lg px-4 text-[15px] leading-5 font-semibold whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-offset-2 ${looks[look]}`;
 
 type Props = {
   family: Pick<Invitation, "familyName" | "phone" | "link">;
-  look: keyof typeof looks;
+  look: ButtonLook;
 };
 
-export function CopyLink({ family: { familyName, link }, look }: Props) {
-  const [outcome, setOutcome] = useState<"copied" | "failed" | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!outcome) return;
-    const timer = setTimeout(() => setOutcome(null), 2500);
-    return () => clearTimeout(timer);
-  }, [outcome]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setOutcome("copied");
-    } catch {
-      setOutcome(copyTheOldWay(link, button.current) ? "copied" : "failed");
-    }
-  }
-
-  return (
-    <button
-      ref={button}
-      type="button"
-      onClick={copy}
-      aria-label={`Copy link for ${familyName}`}
-      className={buttonClass(look)}
-    >
-      <Icon name={outcome === "copied" ? "check" : "copy"} className="size-4.5" />
-      <span aria-live="polite">
-        {outcome === "copied"
-          ? "Copied"
-          : outcome === "failed"
-            ? "Couldn’t copy"
-            : "Copy link"}
-      </span>
-    </button>
-  );
-}
-
-/** For browsers that refuse the newer way. An open panel only lets its own parts be used. */
-function copyTheOldWay(text: string, button: HTMLElement | null): boolean {
-  const place = button?.closest("dialog") ?? document.body;
-  const field = document.createElement("textarea");
-  field.value = text;
-  field.className = "fixed opacity-0";
-  place.append(field);
-  field.select();
-  const worked = document.execCommand("copy");
-  field.remove();
-  button?.focus();
-  return worked;
-}
+export const CopyLink = ({ family: { familyName, link }, look }: Props) => (
+  <CopyButton text={link} label={`Copy link for ${familyName}`} look={look} />
+);
 
 /** Opens WhatsApp with the message. The person still presses Send there. */
 export function ShareOnWhatsApp({
@@ -110,7 +52,7 @@ export function ChooseEvents({
   editLink,
 }: {
   familyName: string;
-  look: keyof typeof looks;
+  look: ButtonLook;
   editLink: ComponentProps<typeof Link>;
 }) {
   return (

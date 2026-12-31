@@ -4,7 +4,7 @@ Last updated: 31 Dec 2026
 
 The Wedding Desk is a free website where Indian couples and their families plan every wedding event in one place. Guests won't need an account: they will use a private link to see their invitation, reply, watch the live stream and share photos.
 
-**Right now:** the home page, sign-up, login, logout, forgotten passwords, creating a wedding, planning its events, keeping its task list, recording expenses, saving vendors, adding a team, and inviting families who reply through a private link work on a developer's computer. The site isn't online yet, and the other planning features are still to be built.
+**Right now:** the home page, sign-up, login, logout, forgotten passwords, creating a wedding, planning its events, keeping its task list, recording expenses, saving vendors, adding a team, inviting families who reply through a private link, and the wedding website with its live stream page work on a developer's computer. The site isn't online yet, and the other planning features are still to be built.
 
 ## Progress
 
@@ -14,11 +14,11 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 | --- | --- | --- |
 | – | Home page | Done |
 | 1 | Project setup, database, login and permissions | In progress: login and password reset work; confirming an email after sign-up is left, and can wait for now |
-| 2 | Wedding setup, team, events and schedule | Done, except the couple photo and love story, which come later |
+| 2 | Wedding setup, team, events and schedule | Done, except the couple photo, which comes later |
 | 3 | Tasks, expenses, vendors and dashboard | Done |
-| 4 | Family invitations, private links and RSVP | Done, with one design. Links open only on the developer's computer until the site is online |
+| 4 | Family invitations, private links and RSVP | Done. The page follows the website's theme. Links open only on the developer's computer until the site is online |
 | 5 | Batch email and 2-day reminders | Not started |
-| 6 | Wedding website, themes and live stream | Not started |
+| 6 | Wedding website, themes and live stream | Done, with all four themes. The couple photo comes with the photo gallery |
 | 7 | Photo upload, QR codes, approval and gallery | Not started |
 | 8 | Testing with one real wedding | Not started |
 
@@ -53,7 +53,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **One wedding per person:** each person can create one. Weddings that someone else added them to don't count. For them, "Create your own wedding" is in the side menu. A bride or groom whose family created the wedding doesn't see it.
 - **Roles:** whoever creates the wedding becomes its admin. A bride or groom gets that role as well.
 - **Next:** "Open our wedding" on the finish screen opens the dashboard.
-- **Not included yet:** the couple photo and love story.
+- **Not included yet:** the couple photo. The love story is on the Website page.
 
 ### Editing wedding details
 
@@ -134,17 +134,28 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **The page:** for each event, how many people are coming and how many families haven't replied. Below that, every family with its events and reply. The list can be searched by name or phone, with or without +91, and filtered by event.
 - **A family's details:** its link, its reply to each event, and buttons to edit it, make a new link or delete it. A new link stops the old one at once. Deleting and making a new link ask first.
 - **Two people at once:** nobody's save silently undoes someone else's, or deletes a reply that has just arrived. Before an event is taken away from a family, the form shows the reply that would be lost.
-- **Not included yet:** sending invitations by email, reminders, and more than one design.
+- **Not included yet:** sending invitations by email, and reminders.
 
 ### A family's invitation page
 
 - **Where:** `/i/[token]`, for anyone with the private link. No account is needed.
-- **What it shows:** the couple, the wedding date, city and countdown, and only the events this family is invited to, with time, venue, map link and timeline. A missing time or venue says "to be decided".
+- **What it shows:** the couple, the wedding date and city, and only the events this family is invited to, with time, venue, map link and timeline. Below that come the couple's story, the countdown and a button to watch live. It has the theme that the team chose. A missing time or venue says "to be decided".
 - **Replying:** for each event, coming or not coming, and how many people. A reply can be changed until that event starts. After that, the page says that replies are closed. If the event starts or is taken away while someone is answering, the page says that their answer wasn't saved.
 - **Several people with one link:** if someone else in the family has just replied, the page shows that reply and keeps the unsent answer. Nobody's reply is replaced unseen.
 - **Privacy:** it never shows team notes, phone numbers, other events or other families. It stays out of search engines, and other websites don't receive its address. A replaced or deleted link says that it no longer works.
-- **Not included yet:** photos, the live stream and the couple photo.
+- **Not included yet:** photos and the couple photo.
 - **Not tested yet:** Safari and a real phone. The phone layout was checked at a phone's size in a desktop browser.
+
+### Wedding website
+
+- **For guests:** `/w/[address]`, for anyone with the link, once the team has published it. It shows the couple's names, wedding date, countdown, story and a button to watch live. It never shows an event's name, date, time or venue, nor the city.
+- **Live stream:** `/w/[address]/live` plays the couple's YouTube video. It works before the website is published. Until there is a video, it says that the stream isn't ready yet.
+- **Four themes:** Green and Gold, Red and Gold, Soft Floral, and Modern. The choice also changes the families' invitation pages.
+- **For the team:** "Website" in the side menu opens `/weddings/[id]/website`. It has the theme, story, YouTube link and website address, with a phone beside them that shows every change straight away. "Live stream" in the menu opens the same page at that part.
+- **Publishing:** it asks first, and can be undone with "Unpublish". The address can't change while the website is published.
+- **Two people at once:** if someone else saved first, nothing is lost. The page shows what they changed and keeps what was typed.
+- **Not included yet:** the couple photo.
+- **Not tested yet:** a real live broadcast, Safari and a real phone. An ordinary YouTube video played in a desktop browser. The video's owner has to allow embedding on YouTube.
 
 ### Dashboard screen
 
@@ -159,11 +170,12 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Database:** the connection, a local database for development, and the indexes (fast lookups and no-duplicate rules) for all 14 planned collections. After the change for events, run `npm run db:indexes` once.
 - **Permissions:** the check for who may do what in a wedding, such as keeping managers out of expenses. The dashboard uses it.
 - **Input checks:** shared checks for text, money, dates and IDs, with clear error messages.
-- **Automatic tests:** they cover the database, accounts, password reset, the team, emails, weddings, events, tasks, expenses, vendors, invitations and replies, permissions, input checks and error handling.
+- **Automatic tests:** they cover the database, accounts, password reset, the team, emails, weddings, events, tasks, expenses, vendors, invitations and replies, the website, permissions, input checks and error handling.
 
 ## What is next
 
-- **Step 5:** batch email and reminders. The product owner decided on 30 Dec 2026 that invitation emails and reminders can wait, so step 6, the wedding website, can come first.
+- **Step 7:** photos, QR codes, approval and the gallery, with the couple photo.
+- **Step 5:** batch email and reminders. The product owner decided on 30 Dec 2026 that invitation emails and reminders can wait.
 - **Step 1:** confirming an email after sign-up. The product owner decided it can wait.
 
 ## Still to decide or do before launch

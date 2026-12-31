@@ -148,3 +148,36 @@ export function countdown(
   if (days === 0) return "Today is the day";
   return days === 1 ? "1 day to go" : `${days.toLocaleString("en-IN")} days to go`;
 }
+
+/** The moment a day starts there, such as midnight in India. */
+export function startOfDay(day: string, timeZone: TimeZone): Date {
+  const midnight = Date.parse(`${day}T00:00:00Z`);
+  let moment = midnight;
+  // The second round is for a day close to when the clocks change.
+  for (let round = 0; round < 2; round++) {
+    const shown = Date.parse(`${nowIn(timeZone, new Date(moment))}:00Z`);
+    moment += midnight - shown;
+  }
+  return new Date(moment);
+}
+
+/** When a wedding day starts and ends, in milliseconds, for a countdown that ticks. */
+export type WeddingDaySpan = { startsAt: number; endsAt: number };
+
+export function weddingDaySpan(day: string, timeZone: TimeZone): WeddingDaySpan {
+  const nextDay = new Date(Date.parse(day) + DAY_IN_MS).toISOString().slice(0, 10);
+  return {
+    startsAt: startOfDay(day, timeZone).getTime(),
+    endsAt: startOfDay(nextDay, timeZone).getTime(),
+  };
+}
+
+/** The whole days, hours and minutes in between. A minute that has started still counts. */
+export function splitTimeLeft(milliseconds: number) {
+  const minutes = Math.ceil(milliseconds / 60_000);
+  return {
+    days: Math.floor(minutes / 1440),
+    hours: Math.floor((minutes % 1440) / 60),
+    minutes: minutes % 60,
+  };
+}
