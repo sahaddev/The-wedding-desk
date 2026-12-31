@@ -15,6 +15,7 @@ import {
 } from "@/modules/expenses/expenses";
 import type { Expense } from "@/modules/expenses/types";
 import { getTasks, getTaskSummary, type TaskSummary } from "@/modules/tasks/tasks";
+import { countEventReplies, getInvitations } from "@/modules/invitations/invitations";
 import type { Task } from "@/modules/tasks/types";
 import { getTeamNames } from "@/modules/team/members";
 import { getTeam } from "@/modules/team/team";
@@ -85,6 +86,20 @@ export function loadVendorChoices(params: Params): Promise<CategoryChoices> {
 
 export function loadVendorCount(params: Params): Promise<number> {
   return load(params, countVendors);
+}
+
+/** Every family, and the events they can be invited to. */
+export function loadInvitations(params: Params) {
+  return load(params, getInvitations);
+}
+
+/** What deleting an event would take from families. */
+export async function loadEventReplies(params: EventParams) {
+  const eventId = objectId.safeParse((await params).eventId);
+  if (!eventId.success) notFound();
+  return load(params, (userId, weddingId) =>
+    countEventReplies(userId, weddingId, eventId.data),
+  );
 }
 
 export async function loadEvent(params: EventParams): Promise<WeddingEvent> {

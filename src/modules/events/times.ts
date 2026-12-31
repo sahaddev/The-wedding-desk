@@ -67,6 +67,18 @@ export function orderSteps(
 }
 
 /**
+ * True from the moment an event starts, when families can't reply any more. `now` is the
+ * time at the wedding. Without a start time, that is when its day has ended.
+ */
+export function hasStarted(
+  { day, startTime }: Pick<WeddingEvent, "day" | "startTime">,
+  now: string,
+): boolean {
+  if (!day) return false;
+  return startTime ? now >= `${day}T${startTime}` : now.slice(0, 10) > day;
+}
+
+/**
  * True once an event is over. `now` is the time at the wedding, like `2027-02-14T17:30`.
  * Without an end time, an event lasts 4 hours, or until its last step if that is later.
  * Without a start time, it lasts all day.

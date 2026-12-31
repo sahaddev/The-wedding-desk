@@ -59,7 +59,7 @@ These were chosen by Claude while building the team and forgotten password, on 3
 - **Editing details (30 Dec 2026):** the names, date and city can be edited after onboarding, by the whole team. So can an optional start time, venue, address and Google Maps link, and the time zone, which is India unless changed.
 - **Weddings outside India (30 Dec 2026):** the countdown changes at midnight where the wedding is. The limits on the date (today or later, up to 5 years ahead) follow the day there too, for the wedding and its events. At first they followed the day in India, which refused "today" for part of each day. Onboarding doesn't ask for a time zone, so it uses India's.
 - **Map links (30 Dec 2026):** only secure Google Maps links are accepted, because invited families will open them.
-- **Open: who sees the exact time and place.** The suggestion is the team and invited families only, never the public website. Until this is decided, only the team sees them.
+- **Who sees the exact time and place (30 Dec 2026):** the team, and families invited to that event. Never the public website.
 - **Two people editing (30 Dec 2026):** a save never silently undoes someone else's. The later person sees what changed, keeps what they typed, and saves again.
 - **One wedding per person (30 Dec 2026):** someone who created a wedding can't create another one. The server refuses it, and no page offers it. Being added to someone else's wedding doesn't count. Claude chose that last part, and the product owner can change it. A bride or groom whose family created their wedding isn't offered another one.
 - **After login (30 Dec 2026):** a person without a wedding goes to onboarding, then the dashboard. A person with a wedding goes straight to its dashboard. Only someone in several weddings' teams sees a list to choose from.
@@ -127,8 +127,43 @@ These were chosen by Claude while building, on 30 Dec 2026. The product owner ca
 - **Phone number:** required, one for each vendor. A number that starts with 6 to 9, with one 0, or with +91 needs exactly 10 digits, not counting the 0 or +91. Landlines can be typed with or without the 0. A number from another country starts with + and its code. The product owner asked for the length check after testing on 30 Dec 2026.
 - **A number that is already saved:** refused, with the name it is saved under, also when it is written in another way, such as with +91. The product owner asked for a message; refusing it was chosen by Claude.
 - **Linking a payment to a vendor:** left out for now.
-- **Dashboard:** the cards are the countdown, total spent, vendors and tasks, as in the design. "Families invited" was removed until invitations are built.
+- **Dashboard:** the cards are the countdown, total spent, vendors and tasks, as in the design. "Families invited" came back with invitations.
 - **Designs:** the budgets, balances and vendor statuses behind some Stitch panels were left out, because the PRD doesn't have them.
+
+## Invitations and replies
+
+Decided by the product owner on 30 Dec 2026:
+
+- **Design:** one invitation design for now. The others come later.
+- **Emails:** no invitation emails or reminders for now. The team shares each link itself, by copying it or through WhatsApp.
+- **Changing a reply:** a family can change it until that event starts.
+- **People in a family:** no limit.
+
+These were chosen by Claude while building, on 30 Dec 2026. The product owner can change them:
+
+- **What the form asks:** a family name, a phone number and at least one event. It doesn't ask for an email until invitations are sent by email. The family's page has no couple photo yet.
+- **Largest reply:** 500 people. It only stops mistakes, such as a phone number typed as the number of people. The API design's limit of 50 no longer applies. Only one whole number is accepted, so "2-3" gets a message.
+- **When an event starts:** at its start time where the wedding is. Without a time, replies stay open until that day ends. Without a date, they stay open.
+- **The same number twice:** refused within a wedding, with the name it is saved under. Two families can have the same name.
+- **A new link:** the old one stops working at once, and the replies stay. If someone else has just replaced the link, theirs is kept and shown.
+- **A dead link:** the page doesn't say whether the link was replaced, deleted or never right.
+- **Taking an event away from a family:** its reply is deleted, and the form says so before saving. If the family replies while the form is open, nothing is saved until the team has seen that reply.
+- **Deleting an event:** it disappears from every invitation together with its replies. The question says how many families and replies that is. If more replies have arrived since the page was opened, nothing is deleted until the person has seen the new number.
+- **Moving an event:** replies stay, and the family's page shows the new date. Nobody is told automatically. A reply sent from a page that still showed the old date or time is refused, and the family is asked to check and send it again.
+- **What a family's page never shows:** team notes, phone numbers, events they aren't invited to, and other families.
+- **The link's secrecy:** search engines are told to stay away, and other websites, such as Google Maps, never receive the page's address. Sharing on WhatsApp does put the link in the message, because that is its purpose.
+- **WhatsApp:** it opens a chat with the saved number only for Indian mobile numbers and numbers with a country code. For others, WhatsApp asks whom to send it to, because a guess could send the link to a stranger.
+- **An answer that can't be saved:** if the event starts or is taken away while a family is answering, the page says that it wasn't saved and asks them to call the family.
+- **Two people in one family answering:** they share one link, so an answer never silently replaces one that its sender hasn't seen. The page shows the newer reply and keeps the unsent answer, which can then be sent again to replace it.
+- **The same number at the same moment:** when two people save it together, for families or for vendors, only one save goes through. The check and the save take turns for each wedding, by a write to the wedding's record. A unique index was not used, because numbers that are already shared would stop it from being created.
+- **Coming back to an open page:** the invitations page and a family's page bring themselves up to date, but not while something is typed and unsaved, or without a connection.
+- **Leaving during a save:** the save still finishes, but the person stays on the page they went to.
+- **A family without any event:** its link can't be shared until the team chooses an event.
+- **WhatsApp after replies close:** the message shares the invitation without asking for a reply.
+- **Limit on replies:** each family can send 60 an hour.
+- **"Replied" in the figures:** a family counts once it has answered every event that is still open. The heading names the families that have answered only some events separately.
+- **Searching:** the whole list is loaded, searched in the browser, and shown 50 families at a time.
+- **Designs:** the lists of family members, guest counts, short links and other product name that some Stitch screens show were left out.
 
 ## Photos and storage
 

@@ -7,6 +7,7 @@ import { getCollection, withTransaction } from "@/lib/db/client";
 import { objectId } from "@/lib/ids";
 import { requirePermission } from "@/lib/permissions";
 import { AppError } from "@/lib/result";
+import type { TimeZone } from "@/lib/time-zones";
 import {
   clockTime,
   optionalMapLink,
@@ -15,6 +16,7 @@ import {
   text,
   upcomingDay,
 } from "@/lib/validation";
+import { removeEvent } from "@/modules/invitations/records";
 import { unlinkEvent } from "@/modules/tasks/records";
 import {
   readSharedDetails,
@@ -143,16 +145,27 @@ export async function getEvents(
   weddingId: ObjectId,
 ): Promise<WeddingEvent[]> {
   const access = await requirePermission(userId, weddingId, "events");
+  return (await readEvents(access.weddingId)).events;
+}
+
+/**
+ * For the invitations module, which checks permission or the family's link first. It must
+ * choose what a family may see, because these hold the team's notes.
+ */
+export async function readEvents(
+  weddingId: ObjectId,
+): Promise<{ events: WeddingEvent[]; timeZone: TimeZone }> {
   const [records, wedding] = await Promise.all([
-    events().find({ weddingId: access.weddingId }).sort({ createdAt: 1 }).toArray(),
-    readSharedDetails(access.weddingId),
+    events().find({ weddingId }).sort({ createdAt: 1 }).toArray(),
+    readSharedDetails(weddingId),
   ]);
   const shared = sharedDetails(wedding);
   const sortKey = ({ day, startTime }: WeddingEvent) =>
     `${day ?? "9999-99-99"} ${startTime ?? "99:99"}`;
-  return records
+  const all = records
     .map((record) => toEvent(record, shared))
     .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  return { events: all, timeZone: wedding.timeZone };
 }
 
 /** The next few events for the dashboard. One leaves the list once it is over. */
@@ -348,16 +361,21 @@ export async function updateWeddingAndEvent(
 
 /**
  * Deletes an event and its timeline. The wedding keeps its own date, time and venue, and
- * the event's tasks stay without it.
- * Invitations, reminders and photos must be handled here too once they are built.
+ * the event's tasks stay without it. Invited families lose the event and their reply to it.
+ * `seenReplies` is how many replies the person was told about. If there are more by now,
+ * nothing is deleted and this throws `CONFLICT`.
+ * Reminders and photos must be handled here too once they are built.
  */
 export async function deleteEvent(
   userId: ObjectId,
   weddingId: ObjectId,
   eventId: ObjectId,
+  input: unknown,
 ): Promise<void> {
   const access = await requirePermission(userId, weddingId, "events");
+  const { seenReplies } = parseInput(z.object({ seenReplies: z.int().min(0) }), input);
   await withTransaction(async (transaction) => {
+    await removeEvent(access.weddingId, eventId, seenReplies, transaction);
     await unlinkEvent(access.weddingId, eventId, transaction);
     await events().deleteOne(
       { _id: eventId, weddingId: access.weddingId },

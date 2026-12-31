@@ -7,6 +7,8 @@ import { formatPaise } from "@/lib/money";
 import { requireUser } from "@/modules/auth/current-user";
 import type { WeddingEvent } from "@/modules/events/types";
 import type { ExpenseSummary } from "@/modules/expenses/expenses";
+import { countReplied, countReplies } from "@/modules/invitations/summary";
+import type { Invitation, InvitedEvent } from "@/modules/invitations/types";
 import type { TaskSummary } from "@/modules/tasks/tasks";
 import { getRemovals } from "@/modules/team/team";
 import { getMyWeddings, type Wedding } from "@/modules/weddings/weddings";
@@ -18,6 +20,7 @@ import {
   loadDashboard,
   loadEvents,
   loadExpenseSummary,
+  loadInvitations,
   loadTaskSummary,
   loadUpcomingEvents,
   loadVendorCount,
@@ -30,22 +33,19 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/**
- * Replies can't be counted yet, so their panel only says what will appear there. A card
- * for the families invited comes with that feature.
- */
 export default async function DashboardPage({
   params,
   searchParams,
 }: PageProps<"/weddings/[id]">) {
   const user = await requireUser();
   const dashboard = await loadDashboard(params);
-  const [weddings, events, tasks, vendors, spent, removals, { check }] =
+  const [weddings, events, tasks, vendors, families, spent, removals, { check }] =
     await Promise.all([
       getMyWeddings(user.id),
       loadUpcomingEvents(params),
       loadTaskSummary(params),
       loadVendorCount(params),
+      loadInvitations(params),
       // Never even read for managers.
       dashboard.seesExpenses ? loadExpenseSummary(params) : null,
       getRemovals(user.id),
@@ -54,6 +54,7 @@ export default async function DashboardPage({
   const allEvents = check ? await loadEvents(params) : [];
   const { id, brideName, groomName, weddingDate, city, timeZone } = dashboard.wedding;
   const tasksPage = `/weddings/${id}/tasks`;
+  const invitationsPage = `/weddings/${id}/invitations`;
   const editPage = `/weddings/${id}/edit`;
   return (
     <TeamShell dashboard={dashboard} weddings={weddings} userName={user.name}>
@@ -77,10 +78,15 @@ export default async function DashboardPage({
         </div>
 
         <div
-          className={`mt-6 grid gap-3 md:gap-6 lg:mt-8 ${spent ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}
+          className={`mt-6 grid gap-3 md:gap-6 lg:mt-8 md:grid-cols-2 ${spent ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}
         >
-          <CountdownCard wedding={dashboard.wedding} editPage={editPage} />
+          <CountdownCard
+            wedding={dashboard.wedding}
+            editPage={editPage}
+            className={spent ? "md:col-span-2" : ""}
+          />
           {spent && <SpentCard spent={spent} href={`/weddings/${id}/expenses`} />}
+          <FamiliesCard {...families} href={invitationsPage} />
           <VendorsCard count={vendors} href={`/weddings/${id}/vendors`} />
           <TasksCard tasks={tasks} tasksPage={tasksPage} />
         </div>
@@ -93,15 +99,7 @@ export default async function DashboardPage({
             tasksPage={tasksPage}
             today={todayIn(timeZone)}
           />
-          <Panel
-            title="Replies by event"
-            icon="invitations"
-            heading="Who is coming to what"
-            className="xl:col-span-12"
-          >
-            Once you can invite families, their replies will be counted here for each
-            event.
-          </Panel>
+          <RepliesPanel {...families} href={invitationsPage} />
         </div>
       </main>
     </TeamShell>
@@ -114,15 +112,19 @@ const summaryClass =
 function CountdownCard({
   wedding: { weddingDate, timeZone },
   editPage,
+  className,
 }: {
   wedding: Wedding;
   editPage: string;
+  className: string;
 }) {
   const [title, line] = weddingDate
     ? describeCountdown(countdown(weddingDate, timeZone))
     : ["No date yet"];
   return (
-    <div className={`bg-main text-card relative overflow-hidden ${summaryClass}`}>
+    <div
+      className={`bg-main text-card relative overflow-hidden ${summaryClass} ${className}`}
+    >
       <Arch className="border-mint/40 absolute -right-4 -bottom-6 h-36 w-28 border" />
       <Arch className="border-gold/20 absolute right-0 -bottom-8 h-28 w-20 border" />
       <p className="relative font-serif text-[28px] leading-9">{title}</p>
@@ -162,6 +164,77 @@ function SpentCard({
         {total}
       </span>
     </FigureCard>
+  );
+}
+
+type Families = { invitations: Invitation[]; events: InvitedEvent[] };
+
+function FamiliesCard({ invitations, events, href }: Families & { href: string }) {
+  const { replied, partly } = countReplied(invitations, events);
+  return (
+    <FigureCard
+      title="Families invited"
+      href={href}
+      empty={invitations.length === 0 && "Invite your first family"}
+    >
+      <span className="flex items-end justify-between gap-3">
+        <span className="text-[32px] leading-10">{invitations.length}</span>
+        <span className="text-bronze mb-1 font-sans text-sm">
+          {replied === 0
+            ? partly === 0
+              ? "No replies yet"
+              : `${partly} replied to some`
+            : `${replied} ${replied === 1 ? "has" : "have"} replied`}
+        </span>
+      </span>
+    </FigureCard>
+  );
+}
+
+/** Who is coming to what. Events that nobody is invited to are left out. */
+function RepliesPanel({ invitations, events, href }: Families & { href: string }) {
+  const invited = events
+    .map((event) => ({ ...event, ...countReplies(event.id, invitations) }))
+    .filter((event) => event.invited > 0);
+  if (invited.length === 0) {
+    return (
+      <Panel
+        title="Replies by event"
+        icon="invitations"
+        heading="Who is coming to what"
+        className="xl:col-span-12"
+        link={{ href, label: "Invite families" }}
+      >
+        Give each family a private link. Their replies are counted here for each event.
+      </Panel>
+    );
+  }
+  return (
+    <section className={`${cardClass} p-5 md:p-8 xl:col-span-12`}>
+      <PanelHeading title="Replies by event" href={href} />
+      <ul className="divide-line/60 mt-3 divide-y">
+        {invited.map(({ id, name, isClosed, people, missing, invited: families }) => (
+          <li
+            key={id}
+            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-4"
+          >
+            <span className="text-heading min-w-0 text-lg leading-7 font-semibold wrap-anywhere md:flex-1">
+              {name}
+            </span>
+            <span className="text-body md:w-40">
+              {people === 1 ? "1 person" : `${people} people`} coming
+            </span>
+            <span className="text-muted text-[15px] max-md:w-full md:w-52 md:text-right">
+              {missing === 0
+                ? "Everyone replied"
+                : isClosed
+                  ? `${missing} of ${families} didn’t reply`
+                  : `${families - missing} of ${families} replied`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -352,16 +425,12 @@ function Panel({
   icon: IconName;
   heading: string;
   className: string;
-  /** Where to go, once the feature works. */
-  link?: { href: string; label: string };
+  link: { href: string; label: string };
   children: string;
 }) {
   return (
     <section className={`${cardClass} p-5 md:p-8 ${className}`}>
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-heading text-xl font-semibold">{title}</h2>
-        {!link && <span className="text-bronze text-sm">Opening soon</span>}
-      </div>
+      <h2 className="text-heading text-xl font-semibold">{title}</h2>
       <div className="flex flex-col items-center py-8 text-center">
         <span className="border-bronze/40 bg-section text-bronze flex h-20 w-16 items-center justify-center rounded-t-full border">
           <Icon name={icon} className="size-6" />
@@ -372,13 +441,11 @@ function Panel({
         <p className="text-muted mt-2 max-w-md text-sm leading-[22px] text-balance">
           {children}
         </p>
-        {link && (
-          <div className="mt-5">
-            <ButtonLink href={link.href} look="compact">
-              {link.label}
-            </ButtonLink>
-          </div>
-        )}
+        <div className="mt-5">
+          <ButtonLink href={link.href} look="compact">
+            {link.label}
+          </ButtonLink>
+        </div>
       </div>
     </section>
   );

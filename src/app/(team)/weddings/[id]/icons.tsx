@@ -101,6 +101,30 @@ const shapes = {
     <path d="M7.5 4H5.6A1.6 1.6 0 0 0 4 5.7C4.5 13.5 10.5 19.5 18.3 20a1.6 1.6 0 0 0 1.7-1.6v-2.4l-4.2-1.6-1.7 2a12.5 12.5 0 0 1-6.5-6.5l2-1.7z" />
   ),
   edit: <path d="M5 19l1-4L16.5 4.5l3 3L9 18z" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4 4" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3" />
+    </>
+  ),
+  chat: <path d="M4 20l1.2-4.2A8 8 0 1 1 8.3 19zM9 10.5h6M9 13.5h4" />,
+  lock: (
+    <>
+      <rect x="5.5" y="10.5" width="13" height="9" rx="2" />
+      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+    </>
+  ),
+  link: (
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  ),
+  minus: <path d="M5 12h14" />,
+  check: <path d="m5.5 12.5 4.5 4.5 9-10" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof shapes;

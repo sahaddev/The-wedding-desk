@@ -120,6 +120,29 @@ it.each([
 
 describe("a number that is already saved", () => {
   const saved = "You already have this number saved as Lakshmi Caterers";
+
+  it("is refused when two people save it at the same moment", async () => {
+    const { user, wedding, add } = await team();
+    const added = await Promise.allSettled(
+      ["98765 43210", "+91 98765 43210", "098765 43210"].map((phone) => add({ phone })),
+    );
+    expect(added.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+
+    const phones = ["98765 43211", "98765 43212"];
+    const ids = await Promise.all(phones.map((phone) => add({ phone })));
+    const changed = await Promise.allSettled(
+      ids.map(async (id) =>
+        updateVendor(user, wedding, id, {
+          ...CATERER,
+          phone: "98765 43213",
+          opened: { ...CATERER, phone: phones[ids.indexOf(id)] },
+        }),
+      ),
+    );
+    expect(changed.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    const numbers = (await getVendors(user, wedding)).map(({ phone }) => phone);
+    expect(new Set(numbers).size).toBe(3);
+  });
   const refusal = { code: "INVALID_INPUT", fields: { phone: saved } };
 
   it.each(["9876543210", "+91 98765 43210", "919876543210", "098765 43210"])(

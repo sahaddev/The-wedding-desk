@@ -11,9 +11,10 @@ import {
   SubmitButton,
   useFocusFirstError,
 } from "../form-parts";
+import { keepAnswers } from "../keep-answers";
 
 export function LogInForm() {
-  const [result, action, pending] = useActionState(logInAction, null);
+  const [result, action, pending] = useActionState(keepAnswers(logInAction), null);
   const mayStart = useOneAtATime(pending);
   const form = useFocusFirstError(result);
   const error = result?.ok === false ? result.error : undefined;

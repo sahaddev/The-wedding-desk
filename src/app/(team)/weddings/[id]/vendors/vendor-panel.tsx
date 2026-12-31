@@ -96,8 +96,10 @@ export function VendorPanel({
             const latest = await getLatestVendorAction(weddingId, saved.id);
             return latest.ok ? { ok: true, data: toAnswers(latest.data) } : latest;
           },
-          remove: () => deleteVendorAction(weddingId, saved.id),
-          summary: `${saved.name}, ${saved.phone}.`,
+          deletion: {
+            remove: () => deleteVendorAction(weddingId, saved.id),
+            summary: `${saved.name}, ${saved.phone}.`,
+          },
         }
       }
       page={page}

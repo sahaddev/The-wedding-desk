@@ -9,7 +9,12 @@ import type { WeddingEvent } from "@/modules/events/types";
 import { getMyWeddings } from "@/modules/weddings/weddings";
 import { CheckNotices } from "../../check-notices";
 import { Icon, type IconName } from "../../icons";
-import { loadDashboard, loadEvent, loadEvents } from "../../load-wedding";
+import {
+  loadDashboard,
+  loadEvent,
+  loadEventReplies,
+  loadEvents,
+} from "../../load-wedding";
 import { TeamShell } from "../../team-shell";
 import { DeleteEvent } from "./delete-event";
 import { Timeline } from "./timeline";
@@ -25,9 +30,10 @@ export default async function EventPage({
 }: PageProps<"/weddings/[id]/events/[eventId]">) {
   const user = await requireUser();
   const dashboard = await loadDashboard(params);
-  const [weddings, event, { check }] = await Promise.all([
+  const [weddings, event, invited, { check }] = await Promise.all([
     getMyWeddings(user.id),
     loadEvent(params),
+    loadEventReplies(params),
     searchParams,
   ]);
   const events = check ? await loadEvents(params) : [];
@@ -64,6 +70,7 @@ export default async function EventPage({
               eventId={event.id}
               name={event.name}
               isWedding={event.type === "wedding"}
+              invited={invited}
             />
           </div>
         </div>

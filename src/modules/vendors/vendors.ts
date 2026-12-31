@@ -1,5 +1,10 @@
 import "server-only";
-import { MongoServerError, type ObjectId, type WithId } from "mongodb";
+import {
+  type ClientSession,
+  MongoServerError,
+  type ObjectId,
+  type WithId,
+} from "mongodb";
 import { z } from "zod";
 import {
   CATEGORY_LENGTH,
@@ -10,24 +15,18 @@ import {
 } from "@/lib/categories";
 import { objectId } from "@/lib/ids";
 import { hasPermission, requirePermission, type WeddingAccess } from "@/lib/permissions";
-import { checkPhone, phoneKey } from "@/lib/phone";
+import { phoneKey } from "@/lib/phone";
 import { AppError } from "@/lib/result";
-import { optionalText, parseInput, text } from "@/lib/validation";
+import { optionalText, parseInput, phoneNumber, text } from "@/lib/validation";
 import { listExpenseCategories } from "@/modules/expenses/records";
+import { inTurn } from "@/modules/weddings/weddings";
 import { listVendorCategories, type VendorRecord, vendors } from "./records";
 import type { Vendor, VendorDetails } from "./types";
-
-const phone = text(40).transform((typed, context) => {
-  const result = checkPhone(typed);
-  if ("phone" in result) return result.phone;
-  context.addIssue({ code: "custom", message: result.problem });
-  return z.NEVER;
-});
 
 const vendorDetails = z.object({
   name: text(100),
   category: text(CATEGORY_LENGTH),
-  phone,
+  phone: phoneNumber,
   note: optionalText(300),
 });
 
@@ -98,19 +97,19 @@ export async function createVendor(
   // Chosen by the browser, so sending the same form again can't add a second vendor.
   const { vendorId } = parseInput(z.object({ vendorId: objectId }), input);
   const details = await readDetails(access, input);
-  await checkNumberIsNew(access.weddingId, vendorId, details.phone);
+  const mine = { _id: vendorId, weddingId: access.weddingId };
   const now = new Date();
   try {
-    await vendors().insertOne({
-      _id: vendorId,
-      weddingId: access.weddingId,
-      ...details,
-      createdAt: now,
-      updatedAt: now,
+    await inTurn(access.weddingId, async (transaction) => {
+      await checkNumberIsNew(mine, details.phone, transaction);
+      await vendors().insertOne(
+        { ...mine, ...details, createdAt: now, updatedAt: now },
+        { session: transaction },
+      );
     });
   } catch (error) {
     if (!(error instanceof MongoServerError && error.code === 11000)) throw error;
-    const saved = await vendors().findOne({ _id: vendorId, weddingId: access.weddingId });
+    const saved = await vendors().findOne(mine);
     if (!saved) {
       throw new AppError("CONFLICT", "We couldn’t add the vendor. Please try again.");
     }
@@ -137,15 +136,21 @@ export async function updateVendor(
   const access = await requirePermission(userId, weddingId, "vendors");
   const { opened } = parseInput(openedVendor, input);
   const details = await readDetails(access, input, vendorId);
-  // Vendors that already share a number can still change in other ways.
-  if (phoneKey(details.phone) !== phoneKey(opened.phone)) {
-    await checkNumberIsNew(access.weddingId, vendorId, details.phone);
-  }
   const mine = { _id: vendorId, weddingId: access.weddingId };
-  const { matchedCount } = await vendors().updateOne(
-    { ...mine, ...opened },
-    { $set: { ...details, updatedAt: new Date() } },
-  );
+  const save = (transaction?: ClientSession) =>
+    vendors().updateOne(
+      { ...mine, ...opened },
+      { $set: { ...details, updatedAt: new Date() } },
+      { session: transaction },
+    );
+  // Vendors that already share a number can still change in other ways.
+  const hasNewNumber = phoneKey(details.phone) !== phoneKey(opened.phone);
+  const { matchedCount } = hasNewNumber
+    ? await inTurn(access.weddingId, async (transaction) => {
+        await checkNumberIsNew(mine, details.phone, transaction);
+        return save(transaction);
+      })
+    : await save();
   if (matchedCount > 0) return;
 
   const saved = await vendors().findOne(mine);
@@ -164,12 +169,15 @@ export async function deleteVendor(
 }
 
 async function checkNumberIsNew(
-  weddingId: ObjectId,
-  vendorId: ObjectId,
+  { _id, weddingId }: { _id: ObjectId; weddingId: ObjectId },
   phone: string,
+  transaction: ClientSession,
 ): Promise<void> {
   const others = await vendors()
-    .find({ weddingId, _id: { $ne: vendorId } }, { projection: { name: 1, phone: 1 } })
+    .find(
+      { weddingId, _id: { $ne: _id } },
+      { projection: { name: 1, phone: 1 }, session: transaction },
+    )
     .toArray();
   const same = others.find((other) => phoneKey(other.phone) === phoneKey(phone));
   if (!same) return;

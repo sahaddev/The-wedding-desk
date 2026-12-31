@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  type MouseEvent,
   type ReactNode,
   type Ref,
   type SubmitEvent,
@@ -25,14 +24,14 @@ import type { Mistakes } from "../new/step-fields";
 import { QuestionDialog } from "../question-dialog";
 import { send } from "../send";
 import { UnsavedGuard, useUnfinished } from "../unsaved-guard";
-import { Icon } from "./icons";
+import { panelBodyClass, panelFooterClass, SidePanel } from "./side-panel";
 import { useStillOpen } from "./use-still-open";
 
 /** What a form holds: text for every field, empty when nothing is entered. */
 type Answers = Record<string, string>;
 
 type Props<A extends Answers> = {
-  subject: "expense" | "vendor";
+  subject: "expense" | "vendor" | "family";
   labels: Record<keyof A, string>;
   /** What the form starts from. */
   first: A;
@@ -48,9 +47,12 @@ type Props<A extends Answers> = {
     save: (answers: A, opened: A) => Promise<Result<void>>;
     /** What is saved now, after someone else's change. */
     readLatest: () => Promise<Result<A>>;
-    remove: () => Promise<Result<void>>;
-    /** Says which record would be deleted. */
-    summary: string;
+    /** What Delete does. Without it, there is a Cancel button instead. */
+    deletion?: {
+      remove: () => Promise<Result<void>>;
+      /** Says which record would be deleted. */
+      summary: string;
+    };
   };
   /** Says a value in the message about someone else's change. */
   spell?: (name: keyof A, value: string) => string;
@@ -91,13 +93,10 @@ export function RecordPanel<A extends Answers>({
   const mayStart = useOneAtATime(pending);
   const isStillOpen = useStillOpen();
   const form = useFocusFirstError(mistakes);
-  const panel = useRef<HTMLDialogElement>(null);
   const deleteQuestion = useRef<HTMLDialogElement>(null);
   const againQuestion = useRef<HTMLDialogElement>(null);
   const [alreadyThere, setAlreadyThere] = useState("");
-  const closeLink = useRef<HTMLAnchorElement>(null);
   const message = useRef<HTMLDivElement>(null);
-  const pressed = useRef<EventTarget>(null);
   const { isUnfinished, setIsUnfinished, handlers } = useUnfinished();
 
   const names = Object.keys(labels) as (keyof A & string)[];
@@ -105,13 +104,12 @@ export function RecordPanel<A extends Answers>({
   const hasChanges = changed.length > 0 || isUnfinished;
   const isNew = saved === undefined;
   const start = merge?.details ?? first;
-  const Subject = subject === "expense" ? "Expense" : "Vendor";
+  const Subject = subject.charAt(0).toUpperCase() + subject.slice(1);
 
   useEffect(() => {
-    if (!panel.current?.open) panel.current?.showModal();
     // Opening it puts the keyboard on Close, which suits editing but not a new record.
-    if (isNew) panel.current?.querySelector<HTMLInputElement>("form input")?.focus();
-  }, [isNew]);
+    if (isNew) form.current?.querySelector("input")?.focus();
+  }, [isNew, form]);
 
   useEffect(() => {
     if (banner || merge) message.current?.scrollIntoView({ block: "nearest" });
@@ -170,8 +168,7 @@ export function RecordPanel<A extends Answers>({
   }
 
   /** The guard stops this click first when there are unsaved changes, and asks. */
-  function close(event: MouseEvent) {
-    event.preventDefault();
+  function close() {
     if (!pending) onClose();
   }
 
@@ -187,24 +184,10 @@ export function RecordPanel<A extends Answers>({
 
   return (
     <>
-      <dialog
-        ref={panel}
-        aria-labelledby="panel-title"
-        onCancel={(event) => {
-          event.preventDefault();
-          closeLink.current?.click();
-        }}
-        // Browsers can close it without a chance to stop them, such as on a second Escape.
-        onClose={() => {
-          panel.current?.showModal();
-          closeLink.current?.click();
-        }}
-        onPointerDown={({ target }) => (pressed.current = target)}
-        onClick={({ target }) => {
-          const isBackdrop = target === panel.current && pressed.current === target;
-          if (isBackdrop) closeLink.current?.click();
-        }}
-        className="bg-page md:bg-card md:border-line backdrop:bg-body/35 m-0 ml-auto h-dvh max-h-none w-full max-w-none transition-transform duration-200 ease-out motion-reduce:transition-none md:w-120 md:border-l md:starting:translate-x-full"
+      <SidePanel
+        title={`${saved ? "Edit" : "Add"} ${subject}`}
+        page={page}
+        onClose={close}
       >
         <form
           ref={form}
@@ -212,31 +195,9 @@ export function RecordPanel<A extends Answers>({
           onChange={({ currentTarget }) => setTyped(read(currentTarget))}
           {...handlers}
           noValidate
-          className="flex h-full flex-col"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="md:border-line/60 flex items-center justify-between gap-4 py-3 pr-2 pl-4 md:border-b md:py-5 md:pr-6 md:pl-8 short:py-3">
-            <h2
-              id="panel-title"
-              className="text-heading font-serif text-[28px] leading-9 md:text-[32px] md:leading-10"
-            >
-              {saved ? "Edit" : "Add"} {subject}
-            </h2>
-            <Link
-              ref={closeLink}
-              href={page}
-              prefetch={false}
-              aria-label="Close"
-              onClick={close}
-              className="text-muted hover:text-heading hover:bg-chip flex size-12 items-center justify-center rounded-lg transition-colors"
-            >
-              <Icon name="close" className="size-6" />
-            </Link>
-          </div>
-
-          <div
-            inert={pending}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 md:px-8 md:py-6 short:py-4"
-          >
+          <div inert={pending} className={panelBodyClass}>
             <div key={mergeCount} className="space-y-5 short:space-y-4">
               {children(field, pick)}
             </div>
@@ -258,8 +219,8 @@ export function RecordPanel<A extends Answers>({
             </div>
           </div>
 
-          <div className="md:border-line/60 flex gap-3 px-4 pt-2 pb-4 max-md:flex-col-reverse md:items-center md:border-t md:px-8 md:py-5 short:py-3">
-            {saved ? (
+          <div className={`${panelFooterClass} max-md:flex-col-reverse md:items-center`}>
+            {saved?.deletion ? (
               <button
                 type="button"
                 aria-haspopup="dialog"
@@ -273,13 +234,16 @@ export function RecordPanel<A extends Answers>({
               <Link
                 href={page}
                 prefetch={false}
-                onClick={close}
+                onClick={(event) => {
+                  event.preventDefault();
+                  close();
+                }}
                 className="border-line text-heading hover:border-heading rounded-lg border px-7 py-3.5 text-center text-[15px] leading-5 font-semibold transition-colors md:ml-auto short:py-2.5"
               >
                 Cancel
               </Link>
             )}
-            <div className={saved ? "md:ml-auto" : ""}>
+            <div className={saved?.deletion ? "md:ml-auto" : ""}>
               <SubmitButton pending={pending} nothingToSave={!isNew && !hasChanges}>
                 {saved
                   ? pending
@@ -292,7 +256,7 @@ export function RecordPanel<A extends Answers>({
             </div>
           </div>
         </form>
-      </dialog>
+      </SidePanel>
       {/* These hold forms of their own, so they can't be inside the one above. */}
       {!saved && (
         <QuestionDialog
@@ -309,12 +273,12 @@ export function RecordPanel<A extends Answers>({
           <span className="wrap-anywhere">{alreadyThere}</span>
         </QuestionDialog>
       )}
-      {saved && (
+      {saved?.deletion && (
         <DeleteQuestion
           ref={deleteQuestion}
           title={`Delete this ${subject}?`}
-          summary={saved.summary}
-          remove={saved.remove}
+          summary={saved.deletion.summary}
+          remove={saved.deletion.remove}
           onDeleted={() => isStillOpen() && onDone(`${Subject} deleted`)}
         />
       )}
@@ -326,16 +290,20 @@ export function RecordPanel<A extends Answers>({
 const hasAlreadyThere = (data: unknown): data is { alreadyThere: string } =>
   typeof data === "object" && data !== null && "alreadyThere" in data;
 
-function DeleteQuestion({
+/** Asks first, then deletes. Open it with `showModal()`. */
+export function DeleteQuestion({
   ref,
   title,
   summary,
+  after = "This can’t be undone.",
   remove,
   onDeleted,
 }: {
   ref: Ref<HTMLDialogElement>;
   title: string;
   summary: string;
+  /** What else to know. */
+  after?: string;
   remove: () => Promise<Result<void>>;
   onDeleted: () => void;
 }) {
@@ -363,7 +331,7 @@ function DeleteQuestion({
       pending={pending}
       error={error}
     >
-      <span className="wrap-anywhere">{summary}</span> This can&apos;t be undone.
+      <span className="wrap-anywhere">{summary}</span> {after}
     </QuestionDialog>
   );
 }

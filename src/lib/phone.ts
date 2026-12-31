@@ -57,6 +57,21 @@ const withoutTrunkZero = (phone: string) =>
 export const toDialled = (phone: string) =>
   withoutTrunkZero(phone).replace(/[^\d+]/g, "");
 
+/** Finds a number by a part of it, also when it is saved with or without +91 or 0. */
+export function phoneMatches(phone: string, typed: string): boolean {
+  const digits = toDialled(typed);
+  if (!digits) return false;
+  const key = phoneKey(phone);
+  const spellings = key.startsWith("+")
+    ? [`00${key.slice(1)}`]
+    : [`+91${key}`, `0091${key}`, `91${key}`, `0${key}`];
+  return (
+    toDialled(phone).includes(digits) ||
+    key.includes(digits) ||
+    spellings.some((spelling) => spelling.startsWith(digits))
+  );
+}
+
 /** The same for every way to write one Indian number: with +91, with 0, or with neither. */
 export const phoneKey = (phone: string) =>
   toDialled(readPhone(phone) ?? phone).replace(/^(\+91|0)(?=\d{10}$)/, "");

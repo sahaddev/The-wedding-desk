@@ -18,6 +18,7 @@ import { createWeddingAction } from "../actions";
 import { findEmpty, readDetails, readField } from "../answers";
 import { LogOutButton } from "../log-out-button";
 import { newId } from "../new-id";
+import { useStillOpen } from "../[id]/use-still-open";
 import { RemovalNotice } from "../removal-notice";
 import { send } from "../send";
 import { StepArt } from "./step-art";
@@ -67,6 +68,7 @@ export function Onboarding({
   const [banner, setBanner] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
   const mayStart = useOneAtATime(pending);
+  const isStillOpen = useStillOpen("pathname");
   const form = useFocusFirstError(mistakes);
   const heading = useRef<HTMLHeadingElement>(null);
   const weddingId = useRef<string>(null);
@@ -101,6 +103,7 @@ export function Onboarding({
     startTransition(async () => {
       const result = await send(() => createWeddingAction(input));
       if (result.ok) {
+        if (!isStillOpen()) return;
         router.replace(`/weddings/${result.data.weddingId}/welcome`);
         return;
       }

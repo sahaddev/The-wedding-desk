@@ -50,6 +50,8 @@ type WeddingRecord = {
   storageLimitBytes: number;
   createdAt: Date;
   updatedAt: Date;
+  /** Only there to be written by `inTurn`. */
+  lastTurnAt?: Date;
 };
 
 /** What onboarding asks. */
@@ -276,6 +278,17 @@ export async function readCoupleNames(
   return { brideName: record.brideName, groomName: record.groomName };
 }
 
+/** For a family's invitation. The exact time and place come from their events instead. */
+export async function readCoupleDetails(weddingId: ObjectId): Promise<FirstDetails> {
+  const record = await weddings().findOne(
+    { _id: weddingId },
+    { projection: { brideName: 1, groomName: 1, weddingDate: 1, city: 1 } },
+  );
+  if (!record) throw new AppError("NOT_FOUND", "We couldn’t find that wedding.");
+  const { brideName, groomName, weddingDate, city } = record;
+  return { brideName, groomName, weddingDate, city };
+}
+
 /** The details that the Wedding event shows and changes too. They are saved only here. */
 export type SharedDetails = Pick<
   WeddingDetails,
@@ -307,6 +320,26 @@ export async function saveSharedDetails(
     { $set: { weddingDate, startTime, venue, mapUrl, updatedAt: new Date() } },
     { session: transaction },
   );
+}
+
+/**
+ * Runs `work` in a transaction, one at a time for each wedding. It is for a check that
+ * reads other records before saving, such as "is this number new?". Two people could
+ * otherwise both pass it at the same moment. Writing to the same wedding makes the
+ * database start the later one again, and it then sees what the first one saved.
+ */
+export function inTurn<T>(
+  weddingId: ObjectId,
+  work: (transaction: ClientSession) => Promise<T>,
+): Promise<T> {
+  return withTransaction(async (transaction) => {
+    await weddings().updateOne(
+      { _id: weddingId },
+      { $set: { lastTurnAt: new Date() } },
+      { session: transaction },
+    );
+    return work(transaction);
+  });
 }
 
 export type MyWedding = Wedding & { isCreator: boolean; isCouple: boolean };

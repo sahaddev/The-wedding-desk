@@ -1,10 +1,10 @@
 # The Wedding Desk: project status
 
-Last updated: 30 Dec 2026
+Last updated: 31 Dec 2026
 
 The Wedding Desk is a free website where Indian couples and their families plan every wedding event in one place. Guests won't need an account: they will use a private link to see their invitation, reply, watch the live stream and share photos.
 
-**Right now:** the home page, sign-up, login, logout, forgotten passwords, creating a wedding, planning its events, keeping its task list, recording expenses, saving vendors and adding a team work on a developer's computer. The site isn't online yet, and the other planning features are still to be built.
+**Right now:** the home page, sign-up, login, logout, forgotten passwords, creating a wedding, planning its events, keeping its task list, recording expenses, saving vendors, adding a team, and inviting families who reply through a private link work on a developer's computer. The site isn't online yet, and the other planning features are still to be built.
 
 ## Progress
 
@@ -15,8 +15,8 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 | – | Home page | Done |
 | 1 | Project setup, database, login and permissions | In progress: login and password reset work; confirming an email after sign-up is left, and can wait for now |
 | 2 | Wedding setup, team, events and schedule | Done, except the couple photo and love story, which come later |
-| 3 | Tasks, expenses, vendors and dashboard | Done, except the dashboard's figures for invited families and replies, which come with step 4 |
-| 4 | Family invitations, private links and RSVP | Not started |
+| 3 | Tasks, expenses, vendors and dashboard | Done |
+| 4 | Family invitations, private links and RSVP | Done, with one design. Links open only on the developer's computer until the site is online |
 | 5 | Batch email and 2-day reminders | Not started |
 | 6 | Wedding website, themes and live stream | Not started |
 | 7 | Photo upload, QR codes, approval and gallery | Not started |
@@ -36,6 +36,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Log in** at `/login`. A login lasts 30 days. Wrong details show one message that doesn't say which part was wrong. After 5 failures in 15 minutes, that email has to wait until the 15 minutes are over.
 - **Limits per internet address:** 20 sign-up attempts an hour, and 100 failed logins in 15 minutes.
 - **After login**, someone without a wedding goes to the steps for creating one. Someone with a wedding goes straight to its dashboard. Only a person in several weddings' teams sees a list to choose from.
+- **Lost connection:** login, sign-up and logging out show a message, and what was typed stays.
 - **Safety:** passwords and login tokens are stored only as hashes.
 - **Not included yet:** sign-up doesn't check who owns an email address. The product owner decided on 30 Dec 2026 that this can wait.
 
@@ -63,6 +64,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Reminder:** after the wedding date moves, a message names the other events and their dates, because they don't move by themselves.
 - **Who:** everyone in the wedding's team. If two people edit at once, the later one sees what the other changed and keeps what they typed before saving again.
 - **Lost connection:** here and in onboarding, a message appears and the answers stay.
+- **Leaving during a save:** in every form, the save still finishes, and the person stays on the page they went to.
 - **Double-clicks:** in every form of the site, a second click while something is being sent does nothing.
 - **Unsaved changes:** leaving the page asks first, here and in events. In older browsers, the Back button can still leave without asking.
 
@@ -73,7 +75,8 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Event page:** the details, and a timeline of the day whose steps can be added, changed, or removed after a question. Early-morning steps of an evening event come last and say "Next day". Events can be edited, or deleted after a question.
 - **The Wedding event:** it starts from the wedding's own details, and the two always stay the same. There can be only one. Deleting it leaves the wedding's details as they are.
 - **Two people at once:** nobody's save silently undoes someone else's, in events and in timeline steps.
-- **Not included yet:** choosing which families come, reminders, photos and QR codes. Guests can't see events yet.
+- **Deleting:** if families are invited, the question says how many, and how many replies would be lost. If more replies have arrived meanwhile, nothing is deleted until the person has seen the new number.
+- **Not included yet:** reminders, photos and QR codes.
 
 ### Team
 
@@ -93,7 +96,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 
 - **Works now:** team invites and password reset links, sent through Resend.
 - **On a developer's computer:** every email can be read at `/dev/emails`, which doesn't exist on the live site. `npm run dev` can be opened only on the computer it runs on. Real emails go only to the addresses in `EMAIL_TEST_RECIPIENTS`.
-- **Not included yet:** without the product's own domain, Resend delivers only to its account owner's address. Family invitations and reminders are later steps.
+- **Not included yet:** without the product's own domain, Resend delivers only to its account owner's address. Family invitations aren't sent by email for now, and reminders are a later step.
 
 ### Tasks
 
@@ -119,15 +122,35 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 ### Vendors
 
 - **Where:** "Vendors" in the side menu opens `/weddings/[id]/vendors`, for the whole wedding team.
-- **A vendor:** a name, category and phone number are required. A note is optional. Numbers of the wrong length, and ones that are already saved, are refused with a message.
+- **A vendor:** a name, category and phone number are required. A note is optional. Numbers of the wrong length, and ones that are already saved, are refused with a message, also when two people save the same number at once.
 - **The page:** a card for each vendor, by name, that can be filtered by category. Tapping the phone number or "Call" starts a call. Tapping the rest of the card opens it for editing or deleting.
 - **Not in version 1:** searching for vendors, ratings and bookings.
+
+### Invitations
+
+- **Where:** "Invitations" in the side menu opens `/weddings/[id]/invitations`, for the whole wedding team.
+- **Adding a family:** a family name, a phone number and the events they are invited to. Each family gets one private link. A number that is already saved is refused, also when two people save it at once.
+- **Sharing:** the team copies the link, or opens WhatsApp with a message ready to send. The app sends nothing by itself. A family without any event has to be given one first.
+- **The page:** for each event, how many people are coming and how many families haven't replied. Below that, every family with its events and reply. The list can be searched by name or phone, with or without +91, and filtered by event.
+- **A family's details:** its link, its reply to each event, and buttons to edit it, make a new link or delete it. A new link stops the old one at once. Deleting and making a new link ask first.
+- **Two people at once:** nobody's save silently undoes someone else's, or deletes a reply that has just arrived. Before an event is taken away from a family, the form shows the reply that would be lost.
+- **Not included yet:** sending invitations by email, reminders, and more than one design.
+
+### A family's invitation page
+
+- **Where:** `/i/[token]`, for anyone with the private link. No account is needed.
+- **What it shows:** the couple, the wedding date, city and countdown, and only the events this family is invited to, with time, venue, map link and timeline. A missing time or venue says "to be decided".
+- **Replying:** for each event, coming or not coming, and how many people. A reply can be changed until that event starts. After that, the page says that replies are closed. If the event starts or is taken away while someone is answering, the page says that their answer wasn't saved.
+- **Several people with one link:** if someone else in the family has just replied, the page shows that reply and keeps the unsent answer. Nobody's reply is replaced unseen.
+- **Privacy:** it never shows team notes, phone numbers, other events or other families. It stays out of search engines, and other websites don't receive its address. A replaced or deleted link says that it no longer works.
+- **Not included yet:** photos, the live stream and the couple photo.
+- **Not tested yet:** Safari and a real phone. The phone layout was checked at a phone's size in a desktop browser.
 
 ### Dashboard screen
 
 - **Where:** `/weddings/[id]`, for the wedding's team only. It has its own layout for phones.
-- **Works now:** the couple's names, city, date and countdown, the next three events that aren't over yet, the total spent, the number of vendors, the number of unfinished and overdue tasks, the next three tasks, the person's name and role, and logging out. People in several weddings' teams can also switch between them.
-- **Not included yet:** replies say "Opening soon", and a figure for the families invited comes with invitations. Menu items for pages that aren't built are greyed out with "Soon".
+- **Works now:** the couple's names, city, date and countdown, the next three events that aren't over yet, the total spent, the families invited and how many have replied, the number of vendors, the number of unfinished and overdue tasks, the next three tasks, the replies for each event, the person's name and role, and logging out. People in several weddings' teams can also switch between them.
+- **Not included yet:** menu items for pages that aren't built are greyed out with "Soon".
 - **Managers** don't see the total spent card, or Expenses and Team in the menu.
 
 ### Project setup
@@ -136,16 +159,16 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Database:** the connection, a local database for development, and the indexes (fast lookups and no-duplicate rules) for all 14 planned collections. After the change for events, run `npm run db:indexes` once.
 - **Permissions:** the check for who may do what in a wedding, such as keeping managers out of expenses. The dashboard uses it.
 - **Input checks:** shared checks for text, money, dates and IDs, with clear error messages.
-- **Automatic tests:** they cover the database, accounts, password reset, the team, emails, weddings, events, tasks, expenses, vendors, permissions, input checks and error handling.
+- **Automatic tests:** they cover the database, accounts, password reset, the team, emails, weddings, events, tasks, expenses, vendors, invitations and replies, permissions, input checks and error handling.
 
 ## What is next
 
-- **Step 4:** family invitations, private links and RSVP.
+- **Step 5:** batch email and reminders. The product owner decided on 30 Dec 2026 that invitation emails and reminders can wait, so step 6, the wedding website, can come first.
 - **Step 1:** confirming an email after sign-up. The product owner decided it can wait.
 
 ## Still to decide or do before launch
 
-- Decide who may see the exact time and place. The suggestion is the team and invited families only. Until then, only the team sees them.
+- Put the site online with `APP_URL` set to its real address, because family links are made from it. Then open a family's link on a real phone and in Safari.
 - Turn on email verification. Until then, sign-up accepts an email without checking who owns it.
 - Along with that, make sign-up give the same answer whether or not an email has an account. Today it says when one already does.
 - Set up the online database (MongoDB Atlas) and create its indexes, as [README.md](../README.md) explains. Development uses a local one.

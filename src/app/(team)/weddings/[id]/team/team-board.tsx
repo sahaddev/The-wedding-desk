@@ -61,10 +61,11 @@ export function TeamBoard({
     (role) => !isCouple(role) || !takenRoles.includes(role),
   );
 
-  function finish(outcome: Outcome) {
+  function finish(outcome: Outcome, isOpen: boolean) {
     setError(null);
     setNews(describe(outcome));
-    panel.finish();
+    // Something else can be open by now, or another page.
+    if (isOpen) panel.finish();
   }
 
   function sendAgain(member: TeamMember) {

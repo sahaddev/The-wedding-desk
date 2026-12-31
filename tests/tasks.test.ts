@@ -319,7 +319,7 @@ describe("linking an event", () => {
     const [eventId, other] = [await addEvent(), await addEvent()];
     const id = await add({ eventId });
     const otherId = await add({ eventId: other });
-    await deleteEvent(user, wedding, new ObjectId(eventId));
+    await deleteEvent(user, wedding, new ObjectId(eventId), { seenReplies: 0 });
     expect(await tasks().findOne({ _id: id })).toMatchObject({ eventId: null });
     expect(await getTask(user, wedding, otherId)).toMatchObject({ eventId: other });
   });

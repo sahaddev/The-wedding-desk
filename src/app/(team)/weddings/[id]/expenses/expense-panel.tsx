@@ -126,8 +126,10 @@ export function ExpensePanel({
             const latest = await getLatestExpenseAction(weddingId, saved.id);
             return latest.ok ? { ok: true, data: toAnswers(latest.data) } : latest;
           },
-          remove: () => deleteExpenseAction(weddingId, saved.id),
-          summary: `${formatPaise(saved.amountPaise)} for ${saved.category}, paid on ${formatDay(saved.date)}.`,
+          deletion: {
+            remove: () => deleteExpenseAction(weddingId, saved.id),
+            summary: `${formatPaise(saved.amountPaise)} for ${saved.category}, paid on ${formatDay(saved.date)}.`,
+          },
         }
       }
       spell={(name, value) => {

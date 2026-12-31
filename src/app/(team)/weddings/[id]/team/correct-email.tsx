@@ -22,6 +22,7 @@ import { findMistakes, readField } from "../../answers";
 import type { Mistakes } from "../../new/step-fields";
 import { send } from "../../send";
 import { UnsavedGuard } from "../../unsaved-guard";
+import { useStillOpen } from "../use-still-open";
 import { correctCoupleEmailAction } from "./actions";
 
 /** Fixes the bride's or groom's email before they have joined. */
@@ -36,13 +37,15 @@ export function CorrectEmail({
   teamPage: string;
   member: TeamMember;
   onClose: () => void;
-  onDone: (outcome: Outcome) => void;
+  /** Also after the person has left, and then `isOpen` is false. */
+  onDone: (outcome: Outcome, isOpen: boolean) => void;
 }) {
   const [hasChanges, setHasChanges] = useState(false);
   const [mistakes, setMistakes] = useState<Mistakes | null>(null);
   const [banner, setBanner] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
   const mayStart = useOneAtATime(pending);
+  const isStillOpen = useStillOpen();
   const form = useFocusFirstError(mistakes);
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLAnchorElement>(null);
@@ -65,7 +68,7 @@ export function CorrectEmail({
         correctCoupleEmailAction(weddingId, member.id, { email, opened: member.email }),
       );
       startTransition(() => {
-        if (result.ok) onDone(result.data);
+        if (result.ok) onDone(result.data, isStillOpen());
         else if (result.error.fields) setMistakes(result.error.fields);
         else setBanner(result.error);
       });

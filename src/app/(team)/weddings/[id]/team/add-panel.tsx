@@ -25,6 +25,7 @@ import { newId } from "../../new-id";
 import type { Mistakes } from "../../new/step-fields";
 import { send } from "../../send";
 import { UnsavedGuard } from "../../unsaved-guard";
+import { useStillOpen } from "../use-still-open";
 import { Icon } from "../icons";
 import { addMemberAction } from "./actions";
 
@@ -56,13 +57,15 @@ export function AddPanel({
   /** Those that can still be given. */
   roles: Role[];
   onClose: () => void;
-  onDone: (outcome: Outcome) => void;
+  /** Also after the person has left, and then `isOpen` is false. */
+  onDone: (outcome: Outcome, isOpen: boolean) => void;
 }) {
   const [hasChanges, setHasChanges] = useState(false);
   const [mistakes, setMistakes] = useState<Mistakes | null>(null);
   const [banner, setBanner] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
   const mayStart = useOneAtATime(pending);
+  const isStillOpen = useStillOpen();
   const [requestId] = useState(newId);
   const form = useFocusFirstError(mistakes);
   const panel = useRef<HTMLDialogElement>(null);
@@ -91,7 +94,7 @@ export function AddPanel({
         addMemberAction(weddingId, { ...answers, requestId }),
       );
       startTransition(() => {
-        if (result.ok) onDone(result.data);
+        if (result.ok) onDone(result.data, isStillOpen());
         else if (result.error.fields) setMistakes(result.error.fields);
         else setBanner(result.error);
       });

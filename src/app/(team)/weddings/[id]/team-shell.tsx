@@ -14,7 +14,8 @@ import { Icon, type IconName } from "./icons";
 import { LeaveButton } from "./leave-wedding";
 import { PhoneMenu } from "./phone-menu";
 
-type Section = "dashboard" | "events" | "tasks" | "vendors" | "expenses" | "team";
+type Section =
+  "dashboard" | "events" | "tasks" | "invitations" | "vendors" | "expenses" | "team";
 
 type MenuProps = {
   dashboard: Dashboard;
@@ -96,7 +97,12 @@ function Menu({
             label="Tasks"
             current={section === "tasks" && (isInner ? "true" : "page")}
           />
-          <NotOpenYet icon="invitations" label="Invitations" />
+          <MenuLink
+            href={`/weddings/${wedding.id}/invitations`}
+            icon="invitations"
+            label="Invitations"
+            current={section === "invitations" && (isInner ? "true" : "page")}
+          />
           <NotOpenYet icon="photos" label="Photos" />
           <MenuLink
             href={`/weddings/${wedding.id}/vendors`}

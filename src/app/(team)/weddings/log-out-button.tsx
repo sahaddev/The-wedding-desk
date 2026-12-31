@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { logOutAction } from "@/app/(auth)/actions";
+import { keepAnswers } from "@/app/(auth)/keep-answers";
 import { useOneAtATime } from "@/app/one-at-a-time";
 import { LEAVES_PAGE } from "./unsaved-guard";
 
@@ -13,7 +14,7 @@ const looks = {
 };
 
 export function LogOutButton({ look = "button" }: { look?: keyof typeof looks }) {
-  const [result, action, pending] = useActionState(logOutAction, null);
+  const [result, action, pending] = useActionState(keepAnswers(logOutAction), null);
   const mayStart = useOneAtATime(pending);
   return (
     <form

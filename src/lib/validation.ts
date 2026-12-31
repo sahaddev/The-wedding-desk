@@ -12,6 +12,7 @@ import {
   WEDDING_YEARS_AHEAD,
 } from "./dates";
 import { readMapLink } from "./map-links";
+import { checkPhone } from "./phone";
 import { AppError } from "./result";
 import type { TimeZone } from "./time-zones";
 import { hasVisibleText } from "./visible-text";
@@ -33,6 +34,14 @@ export const optionalText = (max: number) =>
     .max(max, `Use ${max} characters or fewer`)
     .nullish()
     .transform((value) => (value && hasVisibleText(value) ? value : null));
+
+/** One phone number, tidied. */
+export const phoneNumber = text(40).transform((typed, context) => {
+  const result = checkPhone(typed);
+  if ("phone" in result) return result.phone;
+  context.addIssue({ code: "custom", message: result.problem });
+  return z.NEVER;
+});
 
 /** A whole number of paise, above 0. */
 export const paise = z

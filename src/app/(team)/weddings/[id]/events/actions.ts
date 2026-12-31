@@ -40,15 +40,20 @@ export async function updateEventAction(
 export async function deleteEventAction(
   weddingId: unknown,
   eventId: unknown,
+  input: unknown,
 ): Promise<Result<void>> {
-  // No refresh, because the page that asks for this would turn into "Page not found".
-  return toResult(async () =>
+  const result = await toResult(async () =>
     deleteEvent(
       await loggedInUserId(),
       parseInput(objectId, weddingId),
       parseInput(objectId, eventId),
+      input,
     ),
   );
+  // For the new number of replies. Not after deleting, because the page that asks for this
+  // would turn into "Page not found".
+  if (!result.ok && result.error.code === "CONFLICT") refresh();
+  return result;
 }
 
 /** What is saved now, for an edit form that someone else's change has overtaken. */

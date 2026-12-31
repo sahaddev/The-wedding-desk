@@ -479,7 +479,7 @@ describe("the Wedding event", () => {
     await expect(
       updateEvent(user, wedding, id, { ...stale, notes: "x", opened: stale }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
-    await deleteEvent(user, wedding, id);
+    await deleteEvent(user, wedding, id, { seenReplies: 0 });
     await expect(createEvent(user, wedding, weddingForm())).rejects.toMatchObject({
       code: "CONFLICT",
     });
@@ -503,7 +503,7 @@ describe("the Wedding event", () => {
 
   it("leaves the wedding's details alone when it is deleted", async () => {
     const { user, wedding, add } = await team();
-    await deleteEvent(user, wedding, await add(weddingForm(place)));
+    await deleteEvent(user, wedding, await add(weddingForm(place)), { seenReplies: 0 });
     expect(await getWedding(user, wedding)).toMatchObject({
       ...place,
       weddingDate: WEDDING_DAY,
@@ -614,7 +614,7 @@ describe("other people", () => {
       getEvent(stranger, wedding, id),
       createEvent(stranger, wedding, form()),
       updateEvent(stranger, wedding, id, edit),
-      deleteEvent(stranger, wedding, id),
+      deleteEvent(stranger, wedding, id, { seenReplies: 0 }),
       addStep(stranger, wedding, id, one),
     ]);
     // Someone else's event, sent with the person's own wedding.
@@ -628,7 +628,7 @@ describe("other people", () => {
     for (const result of await Promise.allSettled([...attempts, ...borrowed])) {
       expect(result).toMatchObject({ reason: { code: "NOT_FOUND" } });
     }
-    await deleteEvent(other.user, other.wedding, id);
+    await deleteEvent(other.user, other.wedding, id, { seenReplies: 0 });
     await expect(
       createEvent(other.user, other.wedding, form({ eventId: id.toHexString() })),
     ).rejects.toMatchObject({ code: "CONFLICT" });
@@ -641,7 +641,7 @@ describe("other people", () => {
     const results = await Promise.all([
       createEventAction(ids[0], form()),
       updateEventAction(...ids, { ...FULL, opened: EMPTY }),
-      deleteEventAction(...ids),
+      deleteEventAction(...ids, { seenReplies: 0 }),
       addStepAction(...ids, { id: ids[0], time: "10:00", title: "x" }),
     ]);
     for (const result of results) {

@@ -29,6 +29,7 @@ import type { Mistakes } from "../../new/step-fields";
 import { send } from "../../send";
 import { UnsavedGuard, useUnfinished } from "../../unsaved-guard";
 import { withChecks } from "../checks";
+import { useStillOpen } from "../use-still-open";
 import { DETAIL_NAMES, LABELS, readAllDetails, REQUIRED, spellOut } from "./details";
 import { EditFields } from "./edit-fields";
 import { InvitationCard } from "./invitation-card";
@@ -56,6 +57,7 @@ export function EditForm({
   const [banner, setBanner] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
   const mayStart = useOneAtATime(pending);
+  const isStillOpen = useStillOpen("pathname");
   const form = useFocusFirstError(mistakes);
   const message = useRef<HTMLDivElement>(null);
   const { isUnfinished, setIsUnfinished, handlers } = useUnfinished();
@@ -97,6 +99,7 @@ export function EditForm({
         updateWeddingAction(saved.id, { ...details, opened }),
       );
       if (result.ok) {
+        if (!isStillOpen()) return; // they have gone somewhere else meanwhile
         const { weddingDate } = details;
         const moved = weddingDate !== null && weddingDate !== opened.weddingDate;
         const checks = { date: moved, end: result.data.clearedEndTime };

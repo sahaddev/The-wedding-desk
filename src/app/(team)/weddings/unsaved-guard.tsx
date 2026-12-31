@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useUnsaved } from "@/app/unsaved";
 import { QuestionDialog } from "./question-dialog";
 
 /** Marks a form that takes the person away from the page, such as "Log out". */
@@ -17,6 +18,7 @@ export function UnsavedGuard({ when }: { when: boolean }) {
   const isLeaving = useRef(false);
   const leave = useRef<() => void>(null);
   const router = useRouter();
+  useUnsaved(when);
 
   const ask = useCallback((event: Event, goOn: () => void) => {
     event.preventDefault();
