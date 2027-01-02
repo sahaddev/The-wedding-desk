@@ -2,21 +2,48 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useUnsaved } from "@/app/unsaved";
 import { QuestionDialog } from "./question-dialog";
 
 /** Marks a form that takes the person away from the page, such as "Log out". */
 export const LEAVES_PAGE = { "data-leaves-page": true };
+
+/** Another part of this same page, which keeps everything that was typed. */
+function isThisPage(url: string): boolean {
+  const { origin, pathname, search } = new URL(url, location.href);
+  return (
+    origin === location.origin &&
+    pathname === location.pathname &&
+    search === location.search
+  );
+}
 
 /**
  * Asks before someone leaves with unsaved changes: by a link, the Back button, logging
  * out, or closing the tab, where the browser asks in its own words. Pages that go
  * somewhere themselves after saving aren't stopped.
  */
-export function UnsavedGuard({ when }: { when: boolean }) {
+export function UnsavedGuard({
+  when,
+  title = "Leave without saving?",
+  stay = "Keep editing",
+  goOn = "Leave without saving",
+  onLeave,
+  children = "What you changed on this page will be lost.",
+}: {
+  when: boolean;
+  title?: string;
+  stay?: string;
+  goOn?: string;
+  /** Runs as soon as they choose to leave, which can be a while before the page goes. */
+  onLeave?: () => void;
+  children?: string;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const isLeaving = useRef(false);
   const leave = useRef<() => void>(null);
   const router = useRouter();
+  useUnsaved(when);
 
   const ask = useCallback((event: Event, goOn: () => void) => {
     event.preventDefault();
@@ -42,6 +69,7 @@ export function UnsavedGuard({ when }: { when: boolean }) {
         event.altKey ||
         (link?.target && link.target !== "_self");
       if (!link || opensElsewhere || link.origin !== location.origin) return;
+      if (isThisPage(link.href)) return;
       ask(event, () => router.push(link.href));
     }
     function onSubmit(event: Event) {
@@ -56,6 +84,7 @@ export function UnsavedGuard({ when }: { when: boolean }) {
     function onNavigate(event: NavigateEvent) {
       if (isLeaving.current || event.navigationType !== "traverse") return;
       if (!event.cancelable) return;
+      if (event.destination.url && isThisPage(event.destination.url)) return;
       const { key } = event.destination;
       ask(event, () => window.navigation.traverseTo(key));
     }
@@ -77,16 +106,17 @@ export function UnsavedGuard({ when }: { when: boolean }) {
   return (
     <QuestionDialog
       ref={dialog}
-      title="Leave without saving?"
-      stay="Keep editing"
-      goOn="Leave without saving"
+      title={title}
+      stay={stay}
+      goOn={goOn}
       onGoOn={() => {
         dialog.current?.close();
         isLeaving.current = true;
+        onLeave?.();
         leave.current?.();
       }}
     >
-      What you changed on this page will be lost.
+      {children}
     </QuestionDialog>
   );
 }

@@ -8,3 +8,23 @@
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-noto-serif), ui-serif, Georgia, serif;
 }
+
+/* The lettering of a couple's theme, from colors.css. It adjusts to the width of the page
+   itself, because the team also sees the page small, as a preview. */
+@utility site-title {
+  font-family: var(--site-heading), var(--font-noto-serif), ui-serif, Georgia, serif;
+  font-weight: var(--site-heading-weight);
+  letter-spacing: var(--site-heading-tracking);
+  font-variant-numeric: lining-nums;
+}
+
+@utility site-names {
+  font-family: var(--site-names), var(--font-noto-serif), ui-serif, Georgia, serif;
+  font-weight: var(--site-names-weight);
+  letter-spacing: var(--site-names-tracking);
+  font-size: calc(2.25rem * var(--site-names-scale) * var(--site-names-fit, 1));
+  line-height: 1.2;
+  @container (width >= 42rem) {
+    font-size: calc(3.25rem * var(--site-names-scale));
+  }
+}

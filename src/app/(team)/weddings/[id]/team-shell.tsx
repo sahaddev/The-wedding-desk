@@ -2,25 +2,32 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import logo from "@/app/icon.png";
-import type { Role } from "@/modules/team/memberships";
+import { ROLE_NAMES } from "@/modules/team/types";
 import type { Dashboard } from "@/modules/weddings/dashboard";
-import type { Wedding } from "@/modules/weddings/weddings";
+import {
+  lacksOwnWedding,
+  type MyWedding,
+  type Wedding,
+} from "@/modules/weddings/weddings";
 import { LogOutButton } from "../log-out-button";
 import { Icon, type IconName } from "./icons";
+import { LeaveButton } from "./leave-wedding";
 import { PhoneMenu } from "./phone-menu";
 
-const ROLE_NAMES: Record<Role, string> = {
-  bride: "Bride",
-  groom: "Groom",
-  admin: "Admin",
-  manager: "Manager",
-};
-
-type Section = "dashboard" | "events";
+type Section =
+  | "dashboard"
+  | "events"
+  | "tasks"
+  | "invitations"
+  | "photos"
+  | "vendors"
+  | "expenses"
+  | "website"
+  | "team";
 
 type MenuProps = {
   dashboard: Dashboard;
-  weddings: Wedding[];
+  weddings: MyWedding[];
   userName: string;
   /** The menu item to highlight. */
   section?: Section;
@@ -52,6 +59,10 @@ export function TeamShell({ children, ...menu }: MenuProps & { children: ReactNo
     </div>
   );
 }
+
+// The same look as the quiet "Log out" below them.
+const quietClass =
+  "text-muted hover:text-heading px-2 py-3.5 text-left text-[15px] leading-5 font-semibold transition hover:underline lg:-ml-2 lg:py-2.5";
 
 function Menu({
   dashboard,
@@ -88,14 +99,59 @@ function Menu({
             label="Events"
             current={section === "events" && (isInner ? "true" : "page")}
           />
-          <NotOpenYet icon="tasks" label="Tasks" />
-          <NotOpenYet icon="invitations" label="Invitations" />
-          <NotOpenYet icon="photos" label="Photos" />
-          <NotOpenYet icon="vendors" label="Vendors" />
-          {seesExpenses && <NotOpenYet icon="expenses" label="Expenses" />}
-          <NotOpenYet icon="website" label="Website" />
-          <NotOpenYet icon="liveStream" label="Live stream" />
-          {seesTeam && <NotOpenYet icon="team" label="Team" />}
+          <MenuLink
+            href={`/weddings/${wedding.id}/tasks`}
+            icon="tasks"
+            label="Tasks"
+            current={section === "tasks" && (isInner ? "true" : "page")}
+          />
+          <MenuLink
+            href={`/weddings/${wedding.id}/invitations`}
+            icon="invitations"
+            label="Invitations"
+            current={section === "invitations" && (isInner ? "true" : "page")}
+          />
+          <MenuLink
+            href={`/weddings/${wedding.id}/photos`}
+            icon="photos"
+            label="Photos"
+            current={section === "photos" && (isInner ? "true" : "page")}
+          />
+          <MenuLink
+            href={`/weddings/${wedding.id}/vendors`}
+            icon="vendors"
+            label="Vendors"
+            current={section === "vendors" && (isInner ? "true" : "page")}
+          />
+          {seesExpenses && (
+            <MenuLink
+              href={`/weddings/${wedding.id}/expenses`}
+              icon="expenses"
+              label="Expenses"
+              current={section === "expenses" && (isInner ? "true" : "page")}
+            />
+          )}
+          <MenuLink
+            href={`/weddings/${wedding.id}/website`}
+            icon="website"
+            label="Website"
+            current={section === "website" && (isInner ? "true" : "page")}
+          />
+          {/* A part of the Website page, so it is never the current page itself. */}
+          <MenuLink
+            href={`/weddings/${wedding.id}/website#live-stream`}
+            icon="liveStream"
+            label="Live stream"
+            current={false}
+          />
+          {seesTeam && (
+            <MenuLink
+              href={`/weddings/${wedding.id}/team`}
+              icon="team"
+              label="Team"
+              current={section === "team" && (isInner ? "true" : "page")}
+            />
+          )}
         </ul>
       </nav>
 
@@ -112,7 +168,15 @@ function Menu({
             <p className="text-muted text-sm">{ROLE_NAMES[role]}</p>
           </div>
         </div>
-        <div className="mt-1 flex lg:pl-2">
+        <div className="mt-1 flex flex-col items-start lg:pl-2">
+          {lacksOwnWedding(weddings) && (
+            <Link href="/weddings/new" prefetch={false} className={quietClass}>
+              Create your own wedding
+            </Link>
+          )}
+          {role === "manager" && (
+            <LeaveButton weddingId={wedding.id} className={quietClass} />
+          )}
           <LogOutButton look="quiet" />
         </div>
       </div>
@@ -183,19 +247,6 @@ function MenuLink({
         <Icon name={icon} />
         {label}
       </Link>
-    </li>
-  );
-}
-
-/** A page that isn't built yet. It becomes a link when the page is ready. */
-function NotOpenYet({ icon, label }: { icon: IconName; label: string }) {
-  return (
-    <li className="text-placeholder flex min-h-12 items-center gap-3 px-3 text-sm font-medium lg:min-h-10">
-      <Icon name={icon} />
-      {label}
-      <span className="bg-chip text-muted ml-auto rounded-full px-2 py-0.5 text-xs">
-        Soon
-      </span>
     </li>
   );
 }

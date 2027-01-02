@@ -5,7 +5,7 @@ import type { ActionError } from "@/lib/result";
 const buttonClass =
   "rounded-lg px-6 py-3 text-[15px] leading-5 font-semibold transition active:scale-[0.99] disabled:opacity-70";
 
-/** Asks before something that loses work. Open it with `showModal()`. */
+/** Asks before something that loses work, or that may be a mistake. Open it with `showModal()`. */
 export function QuestionDialog({
   ref,
   title,
@@ -15,6 +15,7 @@ export function QuestionDialog({
   onGoOn,
   onClose,
   pending = false,
+  isHarmless = false,
   error,
 }: {
   ref: Ref<HTMLDialogElement>;
@@ -26,6 +27,8 @@ export function QuestionDialog({
   onGoOn: () => void;
   onClose?: () => void;
   pending?: boolean;
+  /** Going on loses nothing, so its button isn't red. */
+  isHarmless?: boolean;
   error?: ActionError | null;
 }) {
   return (
@@ -40,12 +43,12 @@ export function QuestionDialog({
       </h2>
       <p className="text-muted mt-2 mb-6">{children}</p>
       {error && <SaveErrorBanner error={error} />}
-      <form
-        method="dialog"
-        className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"
-      >
+      {/* Not a form, because the question can be inside one. */}
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button
+          type="button"
           autoFocus
+          onClick={(event) => event.currentTarget.closest("dialog")?.close()}
           disabled={pending}
           className={`border-line text-heading hover:border-heading border ${buttonClass}`}
         >
@@ -55,11 +58,11 @@ export function QuestionDialog({
           type="button"
           disabled={pending}
           onClick={onGoOn}
-          className={`bg-error text-card hover:bg-error-deep ${buttonClass}`}
+          className={`text-card ${isHarmless ? "bg-main hover:bg-heading" : "bg-error hover:bg-error-deep"} ${buttonClass}`}
         >
           {goOn}
         </button>
-      </form>
+      </div>
     </dialog>
   );
 }

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { cardClass } from "@/app/_home/ui";
+import { ButtonLink, cardClass } from "@/app/_home/ui";
 import { countdown, formatDay } from "@/lib/dates";
 import { requireUser } from "@/modules/auth/current-user";
-import { getMyWeddings } from "@/modules/weddings/weddings";
+import { getRemovals } from "@/modules/team/team";
+import { getMyWeddings, lacksOwnWedding } from "@/modules/weddings/weddings";
+import { RemovalNotice } from "./removal-notice";
 import { TeamHeader } from "./team-header";
 
 export const metadata: Metadata = {
@@ -22,10 +24,12 @@ export default async function WeddingsPage() {
   const [first, ...others] = weddings;
   if (!first) redirect("/weddings/new");
   if (others.length === 0) redirect(`/weddings/${first.id}`);
+  const removals = await getRemovals(user.id);
   return (
     <>
       <TeamHeader />
       <main className="mx-auto max-w-280 px-6 py-12 md:py-20">
+        <RemovalNotice removals={removals} />
         <h1 className="text-heading font-serif text-[32px] leading-10 text-balance wrap-anywhere md:text-[44px] md:leading-[52px]">
           Welcome, {user.name}
         </h1>
@@ -53,6 +57,13 @@ export default async function WeddingsPage() {
             </li>
           ))}
         </ul>
+        {lacksOwnWedding(weddings) && (
+          <div className="mt-8 flex">
+            <ButtonLink href="/weddings/new" look="outline">
+              Create your own wedding
+            </ButtonLink>
+          </div>
+        )}
       </main>
     </>
   );

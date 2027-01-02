@@ -89,7 +89,7 @@ describe("parseInput", () => {
     } catch (error) {
       expect(error).toMatchObject({
         code: "INVALID_INPUT",
-        fields: { name: "Fill this in", amount: "Enter an amount above ₹0" },
+        fields: { name: "Fill this in", amount: "Enter an amount more than ₹0" },
       });
     }
   });

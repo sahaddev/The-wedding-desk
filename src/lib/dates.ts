@@ -43,6 +43,15 @@ export function latestWeddingDay(today = indianToday()): string {
   return isCalendarDay(day) ? day : day.replace("02-29", "02-28");
 }
 
+/** How far back a payment can be. It stops a mistyped year, such as 2006. */
+export const PAYMENT_YEARS_BACK = 5;
+
+/** The first day a payment can have, like `2022-02-14`. */
+export function earliestPaymentDay(today: string): string {
+  const day = `${Number(today.slice(0, 4)) - PAYMENT_YEARS_BACK}${today.slice(4)}`;
+  return isCalendarDay(day) ? day : day.replace("02-29", "02-28");
+}
+
 const longDay = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
   month: "long",
@@ -54,6 +63,16 @@ const longDay = new Intl.DateTimeFormat("en-IN", {
 export function formatDay(day: string): string {
   return longDay.format(new Date(`${day}T00:00:00Z`));
 }
+
+const longMonth = new Intl.DateTimeFormat("en-IN", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** `2027-02-14` becomes `February 2027`. */
+export const formatMonth = (day: string) =>
+  longMonth.format(new Date(`${day}T00:00:00Z`));
 
 const shortMonth = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
 
@@ -128,4 +147,37 @@ export function countdown(
   if (days < 0) return null;
   if (days === 0) return "Today is the day";
   return days === 1 ? "1 day to go" : `${days.toLocaleString("en-IN")} days to go`;
+}
+
+/** The moment a day starts there, such as midnight in India. */
+export function startOfDay(day: string, timeZone: TimeZone): Date {
+  const midnight = Date.parse(`${day}T00:00:00Z`);
+  let moment = midnight;
+  // The second round is for a day close to when the clocks change.
+  for (let round = 0; round < 2; round++) {
+    const shown = Date.parse(`${nowIn(timeZone, new Date(moment))}:00Z`);
+    moment += midnight - shown;
+  }
+  return new Date(moment);
+}
+
+/** When a wedding day starts and ends, in milliseconds, for a countdown that ticks. */
+export type WeddingDaySpan = { startsAt: number; endsAt: number };
+
+export function weddingDaySpan(day: string, timeZone: TimeZone): WeddingDaySpan {
+  const nextDay = new Date(Date.parse(day) + DAY_IN_MS).toISOString().slice(0, 10);
+  return {
+    startsAt: startOfDay(day, timeZone).getTime(),
+    endsAt: startOfDay(nextDay, timeZone).getTime(),
+  };
+}
+
+/** The whole days, hours and minutes in between. A minute that has started still counts. */
+export function splitTimeLeft(milliseconds: number) {
+  const minutes = Math.ceil(milliseconds / 60_000);
+  return {
+    days: Math.floor(minutes / 1440),
+    hours: Math.floor((minutes % 1440) / 60),
+    minutes: minutes % 60,
+  };
 }

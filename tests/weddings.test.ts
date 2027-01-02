@@ -42,7 +42,7 @@ describe("createWedding", () => {
     );
     expect(await weddings().findOne()).toEqual({
       _id: new ObjectId(weddingId),
-      slug: expect.stringMatching(/^ananya-kabir-[a-z2-9]{6}$/),
+      slug: "ananya-kabir",
       brideName: "Ananya",
       groomName: "Kabir",
       weddingDate: NEXT_YEAR,
@@ -52,9 +52,10 @@ describe("createWedding", () => {
       venue: null,
       address: null,
       mapUrl: null,
+      storyTitle: null,
       story: null,
       couplePhotoKey: null,
-      theme: "theme-1",
+      theme: "green-gold",
       published: false,
       youtubeVideoId: null,
       customExpenseCategories: [],
@@ -129,7 +130,18 @@ describe("createWedding", () => {
 
   it("gives names in other scripts a plain address", async () => {
     await createWedding(new ObjectId(), answers({ brideName: "अनन्या" }));
-    expect((await weddings().findOne())?.slug).toMatch(/^wedding-[a-z2-9]{6}$/);
+    expect((await weddings().findOne())?.slug).toMatch(/^wedding(-[a-z2-9]{6})?$/);
+  });
+
+  it("gives couples with the same names different addresses", async () => {
+    const create = () => createWedding(new ObjectId(), answers());
+    await create();
+    await create();
+    await Promise.all([create(), create()]);
+    const slugs = (await weddings().find().toArray()).map(({ slug }) => slug);
+    expect(new Set(slugs).size).toBe(4);
+    expect(slugs).toContain("ananya-kabir");
+    expect(slugs).toContain(`ananya-kabir-${NEXT_YEAR.slice(0, 4)}`);
   });
 });
 

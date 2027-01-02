@@ -16,6 +16,7 @@ import {
   useFocusFirstError,
 } from "@/app/(auth)/form-parts";
 import { ButtonLink } from "@/app/_home/ui";
+import { useOneAtATime } from "@/app/one-at-a-time";
 import { formatClockTime, todayIn } from "@/lib/dates";
 import type { ActionError } from "@/lib/result";
 import { endAfterMove } from "@/modules/events/times";
@@ -28,6 +29,7 @@ import type { Mistakes } from "../../new/step-fields";
 import { send } from "../../send";
 import { UnsavedGuard, useUnfinished } from "../../unsaved-guard";
 import { withChecks } from "../checks";
+import { useStillOpen } from "../use-still-open";
 import { DETAIL_NAMES, LABELS, readAllDetails, REQUIRED, spellOut } from "./details";
 import { EditFields } from "./edit-fields";
 import { InvitationCard } from "./invitation-card";
@@ -54,6 +56,8 @@ export function EditForm({
   const [mistakes, setMistakes] = useState<Mistakes | null>(null);
   const [banner, setBanner] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
+  const mayStart = useOneAtATime(pending);
+  const isStillOpen = useStillOpen("pathname");
   const form = useFocusFirstError(mistakes);
   const message = useRef<HTMLDivElement>(null);
   const { isUnfinished, setIsUnfinished, handlers } = useUnfinished();
@@ -85,17 +89,17 @@ export function EditForm({
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
     const details = readAllDetails(event.currentTarget);
     const wrong = findMistakes(event.currentTarget, details, REQUIRED);
     setBanner(null);
     setMistakes(wrong);
-    if (wrong) return;
+    if (wrong || !mayStart()) return;
     startTransition(async () => {
       const result = await send(() =>
         updateWeddingAction(saved.id, { ...details, opened }),
       );
       if (result.ok) {
+        if (!isStillOpen()) return; // they have gone somewhere else meanwhile
         const { weddingDate } = details;
         const moved = weddingDate !== null && weddingDate !== opened.weddingDate;
         const checks = { date: moved, end: result.data.clearedEndTime };

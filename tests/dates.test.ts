@@ -8,6 +8,8 @@ import {
   indianToday,
   latestWeddingDay,
   nowIn,
+  splitTimeLeft,
+  weddingDaySpan,
 } from "@/lib/dates";
 import { describeZone, zoneLetters } from "@/lib/time-zones";
 
@@ -86,5 +88,34 @@ describe("weddings outside India", () => {
     ["17:30", "5:30 PM"],
   ])("writes %s as %s", (time, expected) => {
     expect(formatClockTime(time)).toBe(expected);
+  });
+});
+
+describe("the wedding day that a countdown uses", () => {
+  it.each([
+    ["Asia/Kolkata", "2027-02-13T18:30:00Z", 24],
+    ["America/New_York", "2027-02-14T05:00:00Z", 24],
+    ["Pacific/Auckland", "2027-02-13T11:00:00Z", 24],
+  ] as const)("starts at midnight in %s", (zone, start, hours) => {
+    const { startsAt, endsAt } = weddingDaySpan("2027-02-14", zone);
+    expect(new Date(startsAt)).toEqual(new Date(start));
+    expect((endsAt - startsAt) / 3_600_000).toBe(hours);
+  });
+
+  it("knows a day when the clocks change", () => {
+    const { startsAt, endsAt } = weddingDaySpan("2027-03-14", "America/New_York");
+    expect(new Date(startsAt)).toEqual(new Date("2027-03-14T05:00:00Z"));
+    expect((endsAt - startsAt) / 3_600_000).toBe(23);
+  });
+
+  it("splits the time left, and counts a minute that has started", () => {
+    const minute = 60_000;
+    expect(splitTimeLeft((45 * 1440 + 6 * 60 + 20) * minute)).toEqual({
+      days: 45,
+      hours: 6,
+      minutes: 20,
+    });
+    expect(splitTimeLeft(1)).toEqual({ days: 0, hours: 0, minutes: 1 });
+    expect(splitTimeLeft(59.5 * minute)).toEqual({ days: 0, hours: 1, minutes: 0 });
   });
 });

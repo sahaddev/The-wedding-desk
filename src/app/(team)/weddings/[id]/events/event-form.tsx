@@ -17,6 +17,7 @@ import {
   useFocusFirstError,
 } from "@/app/(auth)/form-parts";
 import { ButtonLink } from "@/app/_home/ui";
+import { useOneAtATime } from "@/app/one-at-a-time";
 import { formatClockTime } from "@/lib/dates";
 import type { ActionError, Result } from "@/lib/result";
 import { namePlace, type TimeZone } from "@/lib/time-zones";
@@ -40,6 +41,7 @@ import type { Mistakes } from "../../new/step-fields";
 import { send } from "../../send";
 import { UnsavedGuard, useUnfinished } from "../../unsaved-guard";
 import { withChecks } from "../checks";
+import { useStillOpen } from "../use-still-open";
 import { createEventAction, getLatestEventAction, updateEventAction } from "./actions";
 import { DETAIL_NAMES, LABELS, readEventDetails, spellOut, suggest } from "./details";
 
@@ -78,6 +80,8 @@ export function EventForm(props: Props) {
   const [mistakes, setMistakes] = useState<Mistakes | null>(null);
   const [banner, setBanner] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
+  const mayStart = useOneAtATime(pending);
+  const isStillOpen = useStillOpen("pathname");
   const form = useFocusFirstError(mistakes);
   const message = useRef<HTMLDivElement>(null);
   const eventId = useRef<string>(null);
@@ -140,7 +144,6 @@ export function EventForm(props: Props) {
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
     const details = readEventDetails(event.currentTarget);
     const wrong = findMistakes(
       event.currentTarget,
@@ -149,10 +152,11 @@ export function EventForm(props: Props) {
     );
     setBanner(null);
     setMistakes(wrong);
-    if (wrong) return;
+    if (wrong || !mayStart()) return;
     startTransition(async () => {
       const result = await send(() => save(details));
       if (result.ok) {
+        if (!isStillOpen()) return; // they have gone somewhere else meanwhile
         const moved =
           type === "wedding" && details.day !== null && details.day !== opened.day;
         return router.replace(withChecks(donePage, { date: moved, end: false }));

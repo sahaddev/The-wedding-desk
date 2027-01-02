@@ -91,24 +91,31 @@ export function DateField({
   name,
   label,
   today,
+  min = today,
+  max = latestWeddingDay(today),
   initial,
   edited,
   disabled = false,
+  optional = false,
   error,
 }: {
   name: string;
   label: string;
   today: string;
+  /** The first and last day to offer. Without them, from today to a few years ahead. */
+  min?: string;
+  max?: string;
   initial: string;
   edited?: boolean;
   disabled?: boolean;
+  optional?: boolean;
   error?: string;
 }) {
   const [day, setDay] = useState(initial);
   const shownDay = !disabled && isCalendarDay(day) ? formatDay(day) : null;
   return (
     <div>
-      <FieldLabel name={name} edited={edited} disabled={disabled}>
+      <FieldLabel name={name} edited={edited} disabled={disabled} optional={optional}>
         {label}
       </FieldLabel>
       <div className="relative">
@@ -116,12 +123,12 @@ export function DateField({
           id={name}
           name={name}
           type="date"
-          min={today}
-          max={latestWeddingDay(today)}
+          min={min}
+          max={max}
           value={day}
           onChange={(event) => setDay(event.target.value)}
           disabled={disabled}
-          required
+          required={!optional}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${name}-note` : undefined}
           className={`${inputClass(Boolean(error), edited)} peer disabled:bg-chip min-h-12.5 appearance-none pr-4 disabled:cursor-not-allowed short:min-h-10.5`}

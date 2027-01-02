@@ -7,7 +7,7 @@ import {
   type ObjectId,
 } from "mongodb";
 import { z } from "zod";
-import { getCollection, withTransaction } from "@/lib/db/client";
+import { withTransaction } from "@/lib/db/client";
 import { objectId } from "@/lib/ids";
 import { requirePermission } from "@/lib/permissions";
 import { AppError } from "@/lib/result";
@@ -27,30 +27,8 @@ import {
   listMemberships,
   type Role,
 } from "@/modules/team/memberships";
-
-type WeddingRecord = {
-  slug: string;
-  brideName: string;
-  groomName: string;
-  weddingDate: string | null; // empty until the couple decides
-  city: string;
-  // Weddings from before the edit page asked for these don't have them.
-  startTime?: string | null;
-  timeZone?: TimeZone;
-  venue?: string | null;
-  address?: string | null;
-  mapUrl?: string | null;
-  story: string | null;
-  couplePhotoKey: string | null;
-  theme: string;
-  published: boolean;
-  youtubeVideoId: string | null;
-  customExpenseCategories: string[];
-  storageUsedBytes: number;
-  storageLimitBytes: number;
-  createdAt: Date;
-  updatedAt: Date;
-};
+import { DEFAULT_THEME } from "@/themes/themes";
+import { type WeddingRecord, weddings } from "./records";
 
 /** What onboarding asks. */
 export type FirstDetails = {
@@ -74,10 +52,6 @@ export type WeddingDetails = FirstDetails & {
 
 export type Wedding = WeddingDetails & { id: string };
 
-const weddings = () => getCollection<WeddingRecord>("weddings");
-
-// Stands for the first of the 4 themes, which get their names when they are designed.
-const DEFAULT_THEME = "theme-1";
 const STORAGE_LIMIT_BYTES = 2 * 1024 ** 3;
 
 const ROLES_OF_CREATOR = {
@@ -121,12 +95,11 @@ const createWeddingInput = weddingDetails(HOME_TIME_ZONE).extend({
 });
 
 /**
- * Creates the wedding and makes its creator an admin. Someone who is already in a
- * wedding's team can't create one.
+ * Creates the wedding and makes its creator an admin. Each person can create one. Weddings
+ * that someone else added them to don't count.
  *
- * It doesn't add the ready-made tasks yet, because the product owner approves that list
- * when the task planner is built. It also accepts people whose email isn't verified,
- * because verification isn't built either.
+ * It adds no tasks, because the Tasks page offers the ready-made ones instead. It accepts
+ * people whose email isn't verified, because verification isn't built yet.
  */
 export async function createWedding(
   userId: ObjectId,
@@ -134,13 +107,13 @@ export async function createWedding(
 ): Promise<{ weddingId: string }> {
   const { weddingId, creatorIs, ...details } = parseInput(createWeddingInput, input);
   const now = new Date();
-  try {
-    await withTransaction(async (transaction) => {
+  const create = (slug: string) =>
+    withTransaction(async (transaction) => {
       // Two different forms sent at the same moment can't both pass the check below.
       await holdAccount(userId, transaction);
       const mine = await listMemberships(userId, transaction);
       if (mine.some((membership) => membership.weddingId.equals(weddingId))) return;
-      if (mine.length > 0) {
+      if (mine.some(({ isCreator }) => isCreator)) {
         throw new AppError(
           "CONFLICT",
           "You already have a wedding, so you can’t create another one.",
@@ -155,7 +128,8 @@ export async function createWedding(
           venue: null,
           address: null,
           mapUrl: null,
-          slug: generateSlug(details.brideName, details.groomName),
+          slug,
+          storyTitle: null,
           story: null,
           couplePhotoKey: null,
           theme: DEFAULT_THEME,
@@ -171,6 +145,14 @@ export async function createWedding(
       );
       await addFirstMember(weddingId, userId, ROLES_OF_CREATOR[creatorIs], transaction);
     });
+  try {
+    try {
+      await create(await findFreeSlug(details));
+    } catch (error) {
+      if (!isTakenSlug(error)) throw error;
+      // Another couple with the same names got it a moment earlier.
+      await create(randomSlug(details));
+    }
   } catch (error) {
     const isDuplicate = error instanceof MongoServerError && error.code === 11000;
     if (!isDuplicate) throw error;
@@ -265,6 +247,18 @@ export async function updateWedding(
   }
 }
 
+/** For the team module's invites, which people open without being in the team yet. */
+export async function readCoupleNames(
+  weddingId: ObjectId,
+): Promise<Pick<Wedding, "brideName" | "groomName">> {
+  const record = await weddings().findOne(
+    { _id: weddingId },
+    { projection: { brideName: 1, groomName: 1 } },
+  );
+  if (!record) throw new AppError("NOT_FOUND", "We couldn’t find that wedding.");
+  return { brideName: record.brideName, groomName: record.groomName };
+}
+
 /** The details that the Wedding event shows and changes too. They are saved only here. */
 export type SharedDetails = Pick<
   WeddingDetails,
@@ -298,17 +292,116 @@ export async function saveSharedDetails(
   );
 }
 
+/**
+ * Runs `work` in a transaction, one at a time for each wedding. It is for a check that
+ * reads other records before saving, such as "is this number new?". Two people could
+ * otherwise both pass it at the same moment. Writing to the same wedding makes the
+ * database start the later one again, and it then sees what the first one saved.
+ */
+export function inTurn<T>(
+  weddingId: ObjectId,
+  work: (transaction: ClientSession) => Promise<T>,
+): Promise<T> {
+  return withTransaction(async (transaction) => {
+    await weddings().updateOne(
+      { _id: weddingId },
+      { $set: { lastTurnAt: new Date() } },
+      { session: transaction },
+    );
+    return work(transaction);
+  });
+}
+
+/**
+ * For the photos module. Takes space for a photo before its upload, and throws
+ * `STORAGE_FULL` when it doesn't fit. Check and change are one update, so photos sent at
+ * the same moment can't pass the limit together.
+ */
+export async function reserveStorage(
+  weddingId: ObjectId,
+  bytes: number,
+  transaction: ClientSession,
+): Promise<void> {
+  const { matchedCount } = await weddings().updateOne(
+    {
+      _id: weddingId,
+      $expr: { $lte: [{ $add: ["$storageUsedBytes", bytes] }, "$storageLimitBytes"] },
+    },
+    { $inc: { storageUsedBytes: bytes } },
+    { session: transaction },
+  );
+  if (matchedCount === 0) {
+    throw new AppError("STORAGE_FULL", "There is no space left for more photos.");
+  }
+}
+
+/** For the photos module, together with deleting the photos that used the space. */
+export async function releaseStorage(
+  weddingId: ObjectId,
+  bytes: number,
+  transaction: ClientSession,
+): Promise<void> {
+  await weddings().updateOne(
+    { _id: weddingId },
+    [
+      {
+        $set: {
+          storageUsedBytes: { $max: [0, { $subtract: ["$storageUsedBytes", bytes] }] },
+        },
+      },
+    ],
+    { session: transaction },
+  );
+}
+
+/** For the photos module, which checks permission or a link first. */
+export async function readStorage(
+  weddingId: ObjectId,
+): Promise<{ usedBytes: number; limitBytes: number }> {
+  const record = await weddings().findOne(
+    { _id: weddingId },
+    { projection: { storageUsedBytes: 1, storageLimitBytes: 1 } },
+  );
+  if (!record) throw new AppError("NOT_FOUND", "We couldn’t find that wedding.");
+  return { usedBytes: record.storageUsedBytes, limitBytes: record.storageLimitBytes };
+}
+
+/** For the photos module. Returns the file that the new one replaces. */
+export async function swapCouplePhoto(
+  weddingId: ObjectId,
+  key: string | null,
+  transaction: ClientSession,
+): Promise<string | null> {
+  const before = await weddings().findOneAndUpdate(
+    { _id: weddingId },
+    { $set: { couplePhotoKey: key, updatedAt: new Date() } },
+    { session: transaction, projection: { couplePhotoKey: 1 }, returnDocument: "before" },
+  );
+  return before?.couplePhotoKey ?? null;
+}
+
+export type MyWedding = Wedding & { isCreator: boolean; isCouple: boolean };
+
+/**
+ * Whether to offer creating a wedding. Not to a bride or groom that family added, who has
+ * their wedding already, although the rule in `createWedding` would allow it.
+ */
+export const lacksOwnWedding = (mine: MyWedding[]) =>
+  !mine.some(({ isCreator, isCouple }) => isCreator || isCouple);
+
 /** The weddings this person belongs to, newest first. */
-export async function getMyWeddings(userId: ObjectId): Promise<Wedding[]> {
-  const ids = (await listMemberships(userId)).map(({ weddingId }) => weddingId);
-  if (ids.length === 0) return [];
+export async function getMyWeddings(userId: ObjectId): Promise<MyWedding[]> {
+  const mine = await listMemberships(userId);
+  if (mine.length === 0) return [];
+  const ids = mine.map(({ weddingId }) => weddingId);
   const records = await weddings()
     .find({ _id: { $in: ids } }, { projection: SHOWN })
     .toArray();
   const byId = new Map(records.map((record) => [record._id.toHexString(), record]));
-  return ids.flatMap((id) => {
-    const record = byId.get(id.toHexString());
-    return record ? [toWedding(record)] : [];
+  return mine.flatMap(({ weddingId, roles, isCreator }) => {
+    const record = byId.get(weddingId.toHexString());
+    const isCouple = roles.includes("bride") || roles.includes("groom");
+    return record ? [{ ...toWedding(record), isCreator, isCouple }] : [];
   });
 }
 
@@ -341,14 +434,41 @@ function toWedding(
   };
 }
 
-const SLUG_CHARACTERS = "abcdefghjkmnpqrstuvwxyz23456789"; // none that look alike
+/** Someone else's website has this address already. */
+export const isTakenSlug = (error: unknown) =>
+  error instanceof MongoServerError &&
+  error.code === 11000 &&
+  Object.hasOwn((error.keyPattern as object | undefined) ?? {}, "slug");
 
 /**
- * A website address such as `ananya-kabir-7kq2xd`. The ending keeps couples with the
- * same names apart. Names in other scripts have no simple Latin form, so they become
- * `wedding-7kq2xd`. The team can change the address later.
+ * A website address such as `ananya-kabir`, or `ananya-kabir-2027` when another couple has
+ * that one. The team can change it until the website is published.
  */
-function generateSlug(brideName: string, groomName: string): string {
+async function findFreeSlug(details: FirstDetails): Promise<string> {
+  const names = slugNames(details);
+  if (!names) return randomSlug(details);
+  const { weddingDate } = details;
+  const wanted = [names, ...(weddingDate ? [`${names}-${weddingDate.slice(0, 4)}`] : [])];
+  const taken = await weddings()
+    .find({ slug: { $in: wanted } }, { projection: { slug: 1 } })
+    .toArray();
+  const free = wanted.find((slug) => !taken.some((other) => other.slug === slug));
+  return free ?? randomSlug(details);
+}
+
+const SLUG_CHARACTERS = "abcdefghjkmnpqrstuvwxyz23456789"; // none that look alike
+
+/** An address that nobody has, such as `ananya-kabir-7kq2xd`. */
+function randomSlug(details: FirstDetails): string {
+  const ending = Array.from(
+    { length: 6 },
+    () => SLUG_CHARACTERS[randomInt(SLUG_CHARACTERS.length)],
+  ).join("");
+  return `${slugNames(details) ?? "wedding"}-${ending}`;
+}
+
+/** `ananya-kabir`, or `null` for names in other scripts, which have no simple Latin form. */
+function slugNames({ brideName, groomName }: FirstDetails): string | null {
   const names = [brideName, groomName].map((name) =>
     name
       .normalize("NFKD")
@@ -358,9 +478,5 @@ function generateSlug(brideName: string, groomName: string): string {
       .slice(0, 30)
       .replace(/^-+|-+$/g, ""),
   );
-  const ending = Array.from(
-    { length: 6 },
-    () => SLUG_CHARACTERS[randomInt(SLUG_CHARACTERS.length)],
-  ).join("");
-  return [...(names.every(Boolean) ? names : ["wedding"]), ending].join("-");
+  return names.every(Boolean) ? names.join("-") : null;
 }
