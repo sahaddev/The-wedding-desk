@@ -1,4 +1,5 @@
-import type { Invitation, InvitedEvent, Reply } from "./types";
+import { formatDayAndMonth } from "@/lib/dates";
+import type { EmailStatus, Invitation, InvitedEvent, Reply } from "./types";
 
 type Replies = Pick<Invitation, "eventIds" | "replies">;
 
@@ -100,3 +101,16 @@ export const spellReply = ({ status, headcount }: Pick<Reply, "status" | "headco
 
 /** Like `Haldi, Sangeet and Wedding`. */
 export const listNames = (names: string[]) => new Intl.ListFormat("en-GB").format(names);
+
+/** Like `Email sent, 20 January`. */
+export const spellEmailStatus = ({ state, sentOn }: EmailStatus) =>
+  state === "sent" && sentOn
+    ? `Email sent, ${formatDayAndMonth(sentOn)}`
+    : {
+        sent: "Email sent",
+        failed: "Couldn’t send",
+        unsure: "Not sure it was sent",
+        sending: "Being sent",
+        not_sent: "Not emailed yet",
+        no_address: "No email address",
+      }[state];

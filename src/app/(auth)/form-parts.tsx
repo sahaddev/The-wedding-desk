@@ -25,6 +25,8 @@ type FieldProps = Omit<
   /** What the field holds at first. */
   initial?: string;
   hint?: string;
+  /** A line below the field, which stays when there is an error. */
+  help?: string;
   error?: string;
   optional?: boolean;
   /** Changed since it was last saved. */
@@ -92,6 +94,7 @@ export function Field({
   label,
   initial = "",
   hint,
+  help,
   error,
   optional,
   edited,
@@ -100,6 +103,7 @@ export function Field({
   ...input
 }: FieldProps) {
   const [value, setValue] = useState(initial);
+  const notes = [(error || hint) && `${name}-note`, help && `${name}-help`];
   return (
     <div>
       {hint ? (
@@ -126,12 +130,17 @@ export function Field({
           value={value}
           onChange={(event) => setValue(event.target.value)}
           aria-invalid={invalid || undefined}
-          aria-describedby={error || hint ? `${name}-note` : undefined}
+          aria-describedby={notes.filter(Boolean).join(" ") || undefined}
           className={`${inputClass(invalid, edited)} read-only:bg-section read-only:text-muted ${children ? "pr-12" : "pr-4"}`}
         />
         {children}
       </div>
       {error && <FieldError id={`${name}-note`}>{error}</FieldError>}
+      {help && (
+        <p id={`${name}-help`} className="text-muted mt-2 text-sm leading-[22px]">
+          {help}
+        </p>
+      )}
     </div>
   );
 }

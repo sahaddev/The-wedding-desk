@@ -279,6 +279,10 @@ export async function readSharedDetails(
   return { weddingDate, startTime, venue, mapUrl, timeZone };
 }
 
+/** For the events module: the weddings whose own date is one of these days. */
+export const listWeddingsOn = (days: string[]): Promise<ObjectId[]> =>
+  weddings().distinct("_id", { weddingDate: { $in: days } });
+
 /** For the events module. Compare the saved details in the same transaction first. */
 export async function saveSharedDetails(
   weddingId: ObjectId,

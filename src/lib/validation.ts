@@ -11,6 +11,7 @@ import {
   todayIn,
   WEDDING_YEARS_AHEAD,
 } from "./dates";
+import { EMAIL_HELP, isEmail } from "./email-address";
 import { readMapLink } from "./map-links";
 import { checkPhone } from "./phone";
 import { AppError } from "./result";
@@ -42,6 +43,20 @@ export const phoneNumber = text(40).transform((typed, context) => {
   context.addIssue({ code: "custom", message: result.problem });
   return z.NEVER;
 });
+
+/** A family's email address, or `null` when it is left empty. */
+export const optionalEmail = z
+  .string(EMAIL_HELP)
+  .trim()
+  .toLowerCase()
+  .max(254, "Use 254 characters or fewer")
+  .nullish()
+  .transform((value, context) => {
+    if (!value) return null;
+    if (isEmail(value)) return value;
+    context.addIssue({ code: "custom", message: EMAIL_HELP });
+    return z.NEVER;
+  });
 
 /** A whole number of paise, above 0. */
 export const paise = z

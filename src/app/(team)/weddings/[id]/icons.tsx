@@ -28,6 +28,7 @@ const shapes = {
       <path d="m4 7 8 6 8-6" />
     </>
   ),
+  send: <path d="M4.5 5 20 12 4.5 19l2.2-7zM6.7 12H13" />,
   photos: (
     <>
       <rect x="7" y="3.5" width="13.5" height="13.5" rx="2" />
