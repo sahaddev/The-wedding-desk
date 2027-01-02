@@ -29,6 +29,7 @@ export type TeamMember = {
 
 /**
  * What became of an invite. It says nothing about whether the email has an account.
- * `unsure` means that Resend didn't answer, so the email may still arrive.
+ * `unsure` means that Resend didn't answer, so the email may still arrive. `kept` happens
+ * only during development: the email is on the page at /dev/emails and nowhere else.
  */
-export type Outcome = { email: string; delivery: "sent" | "unsure" | "failed" };
+export type Outcome = { email: string; delivery: "sent" | "kept" | "unsure" | "failed" };

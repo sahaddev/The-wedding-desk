@@ -71,7 +71,7 @@ These were chosen by Claude while building the team and forgotten password, on 3
 - **An email without an answer from Resend:** it may still arrive, so its link keeps working and it counts towards the daily limit.
 - **Limits on reset links:** 3 an hour for each email, and 20 an hour for each internet address.
 - **After a reset:** the person is logged in, and logged out everywhere else.
-- **Email outside the live site:** really sent only to `EMAIL_TEST_RECIPIENTS`. During development, every email can be read at `/dev/emails`, which a built site doesn't have.
+- **Email outside the live site:** really sent only to `EMAIL_TEST_RECIPIENTS`. On a developer's computer, `*` there means anyone, which the product owner asked for on 2 Jan 2027. Previews and the automatic tests ignore it. During development, every email can be read at `/dev/emails`, which a built site doesn't have.
 - **`npm run dev`:** listens only on the computer it runs on, because the test emails hold working links. A phone on the same Wi-Fi can't open it.
 - **Designs:** the extra roles, share buttons and photos that some Stitch screens show were left out, because the PRD doesn't have them.
 

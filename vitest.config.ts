@@ -18,6 +18,10 @@ export default defineConfig({
     env: {
       MONGODB_URI: "mongodb://127.0.0.1:27018/wedding_desk_unused_test?replicaSet=rs0",
       APP_URL: "http://localhost:3000",
+      // No test can send a real email, whatever the terminal has.
+      RESEND_API_KEY: "",
+      EMAIL_TEST_RECIPIENTS: "",
+      VERCEL_ENV: "",
     },
     include: ["tests/**/*.test.ts"],
     globalSetup: ["tests/support/global-setup.ts"],

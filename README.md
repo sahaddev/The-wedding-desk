@@ -44,7 +44,7 @@ The app can be opened only on this computer. A phone on the same Wi-Fi can't rea
 
 While `npm run dev` is running, every email the app would send is shown at <http://localhost:3000/dev/emails>, with working links. The list is emptied when the app restarts, and the page doesn't exist on the live site.
 
-To really receive them as well, put `RESEND_API_KEY` and your own address in `EMAIL_TEST_RECIPIENTS` in `.env.local`, then restart the app. Without a domain set up in Resend, only the Resend account's own address works.
+To really receive them as well, put `RESEND_API_KEY` and your own address in `EMAIL_TEST_RECIPIENTS` in `.env.local`, then restart the app. To email anyone you invite, put `*` there instead of addresses; this works only with `npm run dev`. Without a domain set up in Resend, only the Resend account's own address works.
 
 ## Check your work
 

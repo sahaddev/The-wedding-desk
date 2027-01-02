@@ -95,9 +95,9 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 
 ### Email
 
-- **Works now:** team invites and password reset links, sent through Resend.
-- **On a developer's computer:** every email can be read at `/dev/emails`, which doesn't exist on the live site. `npm run dev` can be opened only on the computer it runs on. Real emails go only to the addresses in `EMAIL_TEST_RECIPIENTS`.
-- **Not included yet:** without the product's own domain, Resend delivers only to its account owner's address. Family invitations aren't sent by email for now, and reminders are a later step.
+- **Works now:** team invites and password reset links, sent through Resend from the product's own domain.
+- **On a developer's computer:** every email can be read at `/dev/emails`, which doesn't exist on the live site. `npm run dev` can be opened only on the computer it runs on. Real emails go only to the addresses in `EMAIL_TEST_RECIPIENTS`, or to anyone if it is `*`. For any other address, the Team page says that the invite was not sent.
+- **Not included yet:** family invitations aren't sent by email for now, and reminders are a later step.
 
 ### Tasks
 
@@ -200,7 +200,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - Along with that, make sign-up give the same answer whether or not an email has an account. Today it says when one already does.
 - Set up the online database (MongoDB Atlas) and create its indexes, as [README.md](../README.md) explains. Development uses a local one.
 - Confirm that the hosting plan (Vercel) allows a public product.
-- Get the product's domain, set it up in Resend and fill in `EMAIL_FROM`. Until then, invites and reset links can't reach other people.
+- Fill in `RESEND_API_KEY` and `EMAIL_FROM` on the live site. The product's domain is set up in Resend.
 - Check that the name and domain are available.
 - Write a checklist for deleting a couple's data when they ask.
 

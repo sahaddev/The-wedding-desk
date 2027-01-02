@@ -223,6 +223,12 @@ const isCouple = (role: Role) => role === "bride" || role === "groom";
 
 function describe({ email, delivery }: Outcome): News {
   if (delivery === "sent") return { text: `Invite sent to ${email}`, isGood: true };
+  if (delivery === "kept") {
+    return {
+      text: `The invite was not sent to ${email}. Open /dev/emails to see it.`,
+      isGood: false,
+    };
+  }
   const text =
     delivery === "unsure"
       ? `We’re not sure the email to ${email} went out. If it doesn’t arrive, send it again.`

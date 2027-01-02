@@ -312,8 +312,8 @@ async function announce(
       findPeople([userId]),
     ]);
     const inviter = people.get(userId.toHexString())?.name ?? "Someone";
-    await sendEmail(inviteEmail({ to, role: mainRole(member), inviter, couple }, token));
-    delivery = "sent";
+    const message = inviteEmail({ to, role: mainRole(member), inviter, couple }, token);
+    delivery = await sendEmail(message);
   } catch (error) {
     logUnexpected(error);
     if (error instanceof EmailError && error.mayHaveArrived) delivery = "unsure";

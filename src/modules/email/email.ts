@@ -28,15 +28,19 @@ type Settings = Record<string, string | undefined>;
 
 /**
  * Only the live site may email anyone. Everywhere else, such as a preview or a developer's
- * computer, real email goes only to the addresses in EMAIL_TEST_RECIPIENTS.
+ * computer, real email goes only to the addresses in EMAIL_TEST_RECIPIENTS. A developer can
+ * put * there to email anyone from `npm run dev`. Previews and the tests ignore it.
  */
 export function mayEmail(address: string, env: Settings = process.env): boolean {
   if (env.VERCEL_ENV === "production") return true;
-  const approved = (env.EMAIL_TEST_RECIPIENTS ?? "").split(",");
-  return (
-    address !== "" &&
-    approved.some((entry) => entry.trim().toLowerCase() === address.toLowerCase())
-  );
+  const approved = (env.EMAIL_TEST_RECIPIENTS ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase());
+  if (address === "") return false;
+  if (env.NODE_ENV === "development" && !env.VERCEL_ENV && approved.includes("*")) {
+    return true;
+  }
+  return approved.includes(address.toLowerCase());
 }
 
 /**
@@ -44,25 +48,28 @@ export function mayEmail(address: string, env: Settings = process.env): boolean 
  * never queued or stored, because they hold secret links.
  *
  * During development every email is kept for the page at /dev/emails instead, and also
- * sent if the address is approved.
+ * sent if the address is approved. It returns "kept" when that page is the only place the
+ * email went to.
  */
-export async function sendEmail(message: EmailMessage): Promise<void> {
+export async function sendEmail(message: EmailMessage): Promise<"sent" | "kept"> {
   if (process.env.NODE_ENV === "development") {
     const note = keepForDeveloper(message);
-    if (!mayEmail(message.to)) return;
+    if (!mayEmail(message.to)) return "kept";
     try {
       await deliver(message);
       note("sent");
+      return "sent";
     } catch (error) {
       note("failed");
       logUnexpected(error);
+      return "kept";
     }
-    return;
   }
   if (!mayEmail(message.to)) {
     throw new EmailError("Refused: this address isn’t in EMAIL_TEST_RECIPIENTS.");
   }
   await deliver(message);
+  return "sent";
 }
 
 // Resend accepts 10 emails a second. A burst waits its turn instead of failing.

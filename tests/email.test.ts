@@ -27,6 +27,20 @@ describe("who gets real email", () => {
     }
   });
 
+  it("is everyone with * too, but only on a developer's computer", () => {
+    const EMAIL_TEST_RECIPIENTS = "*";
+    const development = { NODE_ENV: "development", EMAIL_TEST_RECIPIENTS };
+    expect(mayEmail("x@example.com", development)).toBe(true);
+    expect(mayEmail("", development)).toBe(false);
+    for (const env of [
+      { NODE_ENV: "test" },
+      { NODE_ENV: "production", VERCEL_ENV: "preview" },
+      { NODE_ENV: "development", VERCEL_ENV: "development" },
+    ]) {
+      expect(mayEmail("x@example.com", { ...env, EMAIL_TEST_RECIPIENTS })).toBe(false);
+    }
+  });
+
   it("refuses other addresses outside development", async () => {
     vi.stubEnv("VERCEL_ENV", "preview");
     await expect(sendEmail(message())).rejects.toThrow("Refused");
@@ -46,9 +60,12 @@ describe("the development page's emails", () => {
     vi.stubEnv("VERCEL_ENV", "");
     const log = vi.spyOn(console, "info").mockImplementation(() => {});
     mail.sent.length = 0;
-    await sendEmail(message());
+    expect(await sendEmail(message())).toBe("kept");
     expect(mail.sent).toHaveLength(0);
     expect(listKeptEmails()).toMatchObject([{ delivery: "kept" }]);
+    vi.stubEnv("EMAIL_TEST_RECIPIENTS", message().to);
+    expect(await sendEmail(message())).toBe("sent");
+    expect(listKeptEmails()).toMatchObject([{ delivery: "sent" }, { delivery: "kept" }]);
     expect(JSON.stringify(log.mock.calls)).not.toContain(TOKEN);
     log.mockRestore();
     vi.stubEnv("NODE_ENV", "production");
