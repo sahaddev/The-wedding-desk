@@ -37,11 +37,26 @@ These were chosen by Claude while building, on 31 Dec 2026. The product owner ca
 
 ## Email and reminders
 
-- **Batches:** up to 100 emails each.
-- **Account emails:** never queued. Part of the daily email limit is kept for them.
-- **Reminder time:** reminders start at 9 am Indian time, 2 days before the event.
-- **Late invitations:** record when each event was added to an invitation. A family added to an event after 9 am Indian time, 2 days before it, gets no reminder for it.
-- **Moved events:** moving an event cancels its waiting reminders in the same transaction.
+Decided by the product owner on 2 Jan 2027:
+
+- **Invitation emails:** they go out only when someone in the team presses the button.
+- **Reminder time:** 9 am in the wedding's own time zone, 2 days before each event. On Vercel's free plan they can go out a little later.
+- **Late invitations:** a family added to an event after that moment gets no reminder for it.
+
+These were chosen by Claude while building, on 2 Jan 2027. The product owner can change them:
+
+- **No queue:** each family's record says how its emails stand, so the `emailJobs` collection and batches aren't used. The team's page sends one family after the other and shows the progress. If the page is closed, the rest stay "Not emailed yet". Nothing goes out later by itself.
+- **Never twice:** an email is written into the family's record before it is sent, so two people or two clicks can't send the same one. If Resend's answer never came, a new try within 23 hours has the same key, and Resend then sends it only once.
+- **Shares of the daily limit:** invitations can use up to 60% of it and reminders up to 90%. The rest is kept for account emails, which are never queued. On Resend's free plan that is 60 invitations a day.
+- **Limit for each address:** 5 invitation emails a day, across all weddings.
+- **Who gets an email from "Send emails":** families with an address that haven't been emailed or whose email couldn't be sent, and with an event that hasn't started yet.
+- **A new address or a new link:** the family counts as "Not emailed yet" again.
+- **The same address twice:** allowed, because one person can look after two families.
+- **When reminders run:** Vercel Schedules starts a job every 15 minutes, which on the free plan can be up to 15 minutes late. A reminder that failed or was missed is tried again until midnight that day, at most 5 times. After that it isn't sent, because "in 2 days" would be wrong.
+- **Who is reminded:** every family with an address that is invited to the event, whatever it replied.
+- **Moved events:** nothing has to be cancelled, because reminders are made from what is saved when they go out. An event that moves after its reminder gets a new one for its new day.
+- **Emails that bounce:** Resend reports them, and the family then shows "Couldn't send".
+- **Designs:** the other product name, guest counts and short links that some Stitch screens show were left out.
 
 ## Accounts and team
 
@@ -158,13 +173,13 @@ These were chosen by Claude while building, on 30 Dec 2026. The product owner ca
 Decided by the product owner on 30 Dec 2026:
 
 - **Design:** one invitation design for now. The others come later.
-- **Emails:** no invitation emails or reminders for now. The team shares each link itself, by copying it or through WhatsApp.
+- **Emails:** since 2 Jan 2027 the team can also email invitations. See "Email and reminders". Before that, it only copied links or used WhatsApp.
 - **Changing a reply:** a family can change it until that event starts.
 - **People in a family:** no limit.
 
 These were chosen by Claude while building, on 30 Dec 2026. The product owner can change them:
 
-- **What the form asks:** a family name, a phone number and at least one event. It doesn't ask for an email until invitations are sent by email.
+- **What the form asks:** a family name, a phone number, an optional email and at least one event.
 - **Largest reply:** 500 people. It only stops mistakes, such as a phone number typed as the number of people. The API design's limit of 50 no longer applies. Only one whole number is accepted, so "2-3" gets a message.
 - **When an event starts:** at its start time where the wedding is. Without a time, replies stay open until that day ends. Without a date, they stay open.
 - **The same number twice:** refused within a wedding, with the name it is saved under. Two families can have the same name.
@@ -232,4 +247,4 @@ These were chosen by Claude while building, on 31 Dec 2026. The product owner ca
 - **Database driver:** `mongodb` 7.10.1, not 8.0.0. Every package version is exact, with one npm lockfile.
 - **Styling:** Tailwind CSS 4.3.5, with all design colours in `src/themes/colors.css`.
 - **Local database:** a separate single-node replica set on port 27018.
-- **Extra setting:** `EMAIL_TEST_RECIPIENTS` lists the addresses that development and preview deployments may email.
+- **Extra setting:** `EMAIL_TEST_RECIPIENTS` lists the addresses that development and preview deployments may email. `CRON_SECRET` and `RESEND_WEBHOOK_SECRET` protect the addresses that Vercel and Resend call.

@@ -57,16 +57,16 @@ function aboutTeam({ role, inviter, couple }: Invite) {
   };
 }
 
-const linkTo = (path: string) => new URL(path, getEnv().APP_URL).href;
+export const linkTo = (path: string) => new URL(path, getEnv().APP_URL).href;
 
 /**
  * Names are typed by people, so one could hold a web address. An invisible character
  * after the punctuation stops mail apps from turning it into a link.
  */
-const plain = (name: string) =>
+export const plain = (name: string) =>
   name.replace(/\s+/g, " ").replace(/[.:/@](?=\S)/g, "$&\u200C");
 
-const escape = (value: string) =>
+export const escape = (value: string) =>
   value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -85,17 +85,20 @@ type Content = {
 // Mail apps can't read colors.css, so these repeat its values. A test compares them.
 export const EMAIL_COLORS = {
   page: "#f9f9f6",
+  section: "#f4f4f1",
   card: "#ffffff",
   line: "#bfc9c3",
   main: "#0e4b3b",
   heading: "#003326",
+  body: "#1a1c1b",
   muted: "#404945",
+  bronze: "#775a1b",
   gold: "#e8c178",
   placeholder: "#707974",
 };
 
-const SERIF = "'Noto Serif', Georgia, 'Times New Roman', serif";
-const SANS = "'Plus Jakarta Sans', 'Helvetica Neue', Arial, sans-serif";
+export const SERIF = "'Noto Serif', Georgia, 'Times New Roman', serif";
+export const SANS = "'Plus Jakarta Sans', 'Helvetica Neue', Arial, sans-serif";
 
 function build(to: string, content: Content): EmailMessage {
   const { subject, heading, line, button, link, small } = content;

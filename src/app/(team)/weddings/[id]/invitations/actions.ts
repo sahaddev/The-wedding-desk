@@ -10,7 +10,8 @@ import {
   replaceInvitationLink,
   updateInvitation,
 } from "@/modules/invitations/invitations";
-import type { Invitation } from "@/modules/invitations/types";
+import { sendInvitation } from "@/modules/invitations/emails";
+import type { Invitation, SendOutcome } from "@/modules/invitations/types";
 import { asUser, change } from "../action-parts";
 
 export async function createInvitationAction(
@@ -46,6 +47,29 @@ export async function deleteInvitationAction(
 ): Promise<Result<void>> {
   return change(weddingId, (userId, wedding) =>
     deleteInvitation(userId, wedding, parseInput(objectId, invitationId)),
+  );
+}
+
+type Sending = Promise<Result<{ outcome: SendOutcome; version: string }>>;
+
+export async function sendInvitationAction(
+  weddingId: unknown,
+  invitationId: unknown,
+  input: unknown,
+): Sending {
+  return change(weddingId, (userId, wedding) =>
+    sendInvitation(userId, wedding, parseInput(objectId, invitationId), input),
+  );
+}
+
+/** One of many. The round brings the page up to date itself when it is over. */
+export async function sendInRoundAction(
+  weddingId: unknown,
+  invitationId: unknown,
+  input: unknown,
+): Sending {
+  return asUser(weddingId, (userId, wedding) =>
+    sendInvitation(userId, wedding, parseInput(objectId, invitationId), input),
   );
 }
 

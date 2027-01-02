@@ -11,19 +11,45 @@ export type ReplyRecord = {
   repliedAt: Date;
 };
 
+export type InvitationEmail = {
+  /** `unsure` means that nobody knows if it went out. */
+  status: "not_sent" | "sending" | "sent" | "failed" | "unsure";
+  /** Part of the email's key. It goes up with each new email to this family. */
+  sendNumber: number;
+  /** Changes with every try, so two people can't both send from the same page. */
+  updatedAt: Date;
+  /** The address it went to. After a correction, the new one hasn't been emailed yet. */
+  to?: string;
+  /** When the key was first used. Resend remembers it for 24 hours. */
+  keyUsedAt?: Date;
+  sentAt?: Date;
+};
+
+export type ReminderRecord = {
+  eventId: ObjectId;
+  /** The event's day. An event that moves gets a new reminder for its new day. */
+  day: string;
+  /** `waiting` for the daily limit. `lost` after Resend reported that it didn't arrive. */
+  status: "sending" | "sent" | "failed" | "unsure" | "waiting" | "lost";
+  attempts: number;
+  updatedAt: Date;
+};
+
 export type InvitationRecord = {
   weddingId: ObjectId;
   familyName: string;
   phone: string;
-  email: string | null; // nobody asks for it until invitations are sent by email
+  email: string | null;
   eventIds: ObjectId[];
-  /** Reminders will skip an event that was added too late. */
+  /** Reminders skip an event that was added too late. */
   eventsAdded: { eventId: ObjectId; addedAt: Date }[];
   design: string;
   /** Opens the family's page without an account. Never log it. */
   token: string;
   replies: ReplyRecord[];
-  invitationEmail: { status: "not_sent"; sendNumber: number; updatedAt: Date };
+  invitationEmail: InvitationEmail;
+  /** One for each event and day, so nobody is reminded twice. Older families have none. */
+  reminders?: ReminderRecord[];
   createdAt: Date;
   updatedAt: Date;
 };
@@ -58,7 +84,12 @@ export async function removeEvent(
   await invitations().updateMany(
     { weddingId, eventIds: eventId },
     {
-      $pull: { eventIds: eventId, eventsAdded: { eventId }, replies: { eventId } },
+      $pull: {
+        eventIds: eventId,
+        eventsAdded: { eventId },
+        replies: { eventId },
+        reminders: { eventId },
+      },
       $set: { updatedAt: new Date() },
     },
     { session: transaction },

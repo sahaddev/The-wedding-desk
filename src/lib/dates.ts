@@ -29,6 +29,10 @@ export function utcToIndianDateTime(date: Date): string {
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
+/** `2027-02-14` and -2 become `2027-02-12`. */
+export const addDays = (day: string, days: number) =>
+  new Date(Date.parse(day) + days * DAY_IN_MS).toISOString().slice(0, 10);
+
 /** Today in India, like `2027-02-14`. */
 export function indianToday(now = new Date()): string {
   return utcToIndianDateTime(now).slice(0, 10);
@@ -88,6 +92,16 @@ const weekday = new Intl.DateTimeFormat("en-IN", { weekday: "long", timeZone: "U
 export function formatDayWithWeekday(day: string): string {
   return `${weekday.format(new Date(`${day}T00:00:00Z`))}, ${formatDay(day)}`;
 }
+
+const dayAndMonth = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+/** `2027-02-14` becomes `14 February`. */
+export const formatDayAndMonth = (day: string) =>
+  dayAndMonth.format(new Date(`${day}T00:00:00Z`));
 
 /** True for a time like `17:30`. */
 export const isClockTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);

@@ -16,6 +16,7 @@ import { DeleteQuestion } from "../record-panel";
 import { panelBodyClass, panelFooterClass, SidePanel } from "../side-panel";
 import { useStillOpen } from "../use-still-open";
 import { deleteInvitationAction, replaceInvitationLinkAction } from "./actions";
+import { EmailCard } from "./email-card";
 import { ChooseEvents, CopyLink, LinkBox, ShareOnWhatsApp } from "./share-link";
 
 const people = (count: number) => (count === 1 ? "1 person" : `${count} people`);
@@ -65,6 +66,12 @@ export function AddedPanel({
                 canReply={canReply(family, events)}
               />
             </div>
+            {family.email && (
+              <p className="text-muted mt-5 text-center text-sm leading-[22px] text-balance">
+                Nothing has been emailed yet. To email the invitation, use “Send emails”
+                on the Invitations page, or open this family from the list.
+              </p>
+            )}
           </>
         )}
         <button
@@ -159,7 +166,7 @@ export function FamilyDetails({
               className="text-bronze text-sm leading-[22px] not-empty:mt-2"
             >
               {isReplaced &&
-                "This is the new link. The old one has stopped working, so share this one with the family."}
+                "This is the new link. The old one has stopped working, also in an email sent before, so share this one with the family."}
             </p>
             {error && (
               <div className="mt-4 -mb-2">
@@ -199,7 +206,18 @@ export function FamilyDetails({
           </section>
 
           {hasEvents && (
-            <section aria-labelledby="replies-title" className="mt-5">
+            <EmailCard
+              // The message about the last try is only about this address and link.
+              key={`${family.email} ${link}`}
+              weddingId={weddingId}
+              family={family}
+              editLink={editLink}
+              onNews={onNews}
+            />
+          )}
+
+          {hasEvents && (
+            <section aria-labelledby="replies-title" className="mt-7">
               <h3
                 id="replies-title"
                 className="text-heading font-serif text-2xl leading-8"
@@ -230,6 +248,27 @@ export function FamilyDetails({
                         </span>
                       )}
                     </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {hasEvents && (
+            <section aria-labelledby="reminders-title" className="mt-7">
+              <h3
+                id="reminders-title"
+                className="text-heading font-serif text-2xl leading-8"
+              >
+                Reminders
+              </h3>
+              <ul className="divide-line/60 border-line/60 mt-2 divide-y border-y">
+                {family.reminders.map(({ eventId, text }) => (
+                  <li key={eventId} className="py-4">
+                    <span className="text-body block font-medium wrap-anywhere">
+                      {events.find(({ id }) => id === eventId)?.name}
+                    </span>
+                    <span className="text-muted block text-[15px] leading-6">{text}</span>
                   </li>
                 ))}
               </ul>

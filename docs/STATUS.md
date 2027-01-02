@@ -4,7 +4,7 @@ Last updated: 2 Jan 2027
 
 The Wedding Desk is a free website where Indian couples and their families plan every wedding event in one place. Guests won't need an account: they will use a private link to see their invitation, reply, watch the live stream and share photos.
 
-**Right now:** the home page, sign-up, login, logout, forgotten passwords, creating a wedding, planning its events, keeping its task list, recording expenses, saving vendors, adding a team, inviting families who reply through a private link, the wedding website with its live stream page, and photo albums with QR codes for guests work on a developer's computer. The site isn't online yet, and the other planning features are still to be built.
+**Right now:** the home page, sign-up, login, logout, forgotten passwords, creating a wedding, planning its events, keeping its task list, recording expenses, saving vendors, adding a team, inviting families who reply through a private link, the wedding website with its live stream page, and photo albums with QR codes for guests are built. The site is online at <https://weddingdesk.online> since 2 Jan 2027, for testing. Sign-up, creating a wedding and team invites by email work there. Photo upload hasn't been tried there yet. Invitation emails and 2-day reminders are built, but not on the live site yet.
 
 ## Progress
 
@@ -16,10 +16,10 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 | 1 | Project setup, database, login and permissions | In progress: login and password reset work; confirming an email after sign-up is left, and can wait for now |
 | 2 | Wedding setup, team, events and schedule | Done |
 | 3 | Tasks, expenses, vendors and dashboard | Done |
-| 4 | Family invitations, private links and RSVP | Done. The page follows the website's theme. Links open only on the developer's computer until the site is online |
-| 5 | Batch email and 2-day reminders | Not started |
+| 4 | Family invitations, private links and RSVP | Done. The page follows the website's theme. Not yet tried on the live site with a real phone |
+| 5 | Invitation emails and 2-day reminders | Done on a computer. Not on the live site yet: two settings and a deploy are left |
 | 6 | Wedding website, themes and live stream | Done, with all four themes and the couple photo |
-| 7 | Photo upload, QR codes, approval and gallery | Done on a computer. Scanning a code with a real phone has to wait until the site is online |
+| 7 | Photo upload, QR codes, approval and gallery | Done on a computer. Uploading on the live site and scanning a code with a real phone are still to be tried |
 | 8 | Testing with one real wedding | Not started |
 
 ## What is done
@@ -77,7 +77,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Two people at once:** nobody's save silently undoes someone else's, in events and in timeline steps.
 - **Deleting:** if families are invited, the question says how many, and how many replies would be lost. If more replies have arrived meanwhile, nothing is deleted until the person has seen the new number.
 - **Photos:** "Photos" on an event's page opens its album. An event that still has photos can't be deleted, so they aren't lost by accident.
-- **Not included yet:** reminders.
+- **Reminders:** every invited family with an email address gets one 2 days before. See "Invitations".
 
 ### Team
 
@@ -95,9 +95,10 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 
 ### Email
 
-- **Works now:** team invites and password reset links, sent through Resend from the product's own domain.
+- **Works now:** team invites, password reset links, family invitations and event reminders, sent through Resend from the product's own domain.
 - **On a developer's computer:** every email can be read at `/dev/emails`, which doesn't exist on the live site. `npm run dev` can be opened only on the computer it runs on. Real emails go only to the addresses in `EMAIL_TEST_RECIPIENTS`, or to anyone if it is `*`. For any other address, the Team page says that the invite was not sent.
-- **Not included yet:** family invitations aren't sent by email for now, and reminders are a later step.
+- **Daily limit:** 100 emails on Resend's free plan. Invitations can use up to 60 of them and reminders up to 90 in total, so password resets always have room.
+- **Live site:** invitation emails and reminders aren't there yet. See "Still to decide or do before launch".
 
 ### Tasks
 
@@ -130,12 +131,15 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 ### Invitations
 
 - **Where:** "Invitations" in the side menu opens `/weddings/[id]/invitations`, for the whole wedding team.
-- **Adding a family:** a family name, a phone number and the events they are invited to. Each family gets one private link. A number that is already saved is refused, also when two people save it at once.
-- **Sharing:** the team copies the link, or opens WhatsApp with a message ready to send. The app sends nothing by itself. A family without any event has to be given one first.
-- **The page:** for each event, how many people are coming and how many families haven't replied. Below that, every family with its events and reply. The list can be searched by name or phone, with or without +91, and filtered by event.
+- **Adding a family:** a family name, a phone number, an optional email address and the events they are invited to. Each family gets one private link. A number that is already saved is refused, also when two people save it at once.
+- **Sharing:** the team copies the link, or opens WhatsApp with a message ready to send. A family without any event has to be given one first.
+- **The page:** for each event, how many people are coming and how many families haven't replied. Below that, every family with its events and reply. The list can be searched by name or phone, with or without +91, and filtered by event and by how the email stands.
+- **Invitation emails:** nothing goes out until someone presses a button. "Send emails" asks first, then emails every family that hasn't had its invitation, and shows the progress. A family's details have a button to send or resend just one. Each email names the family's own events and opens its private link. The list shows "Not emailed yet", "Email sent" with the date, "Couldn't send" or "No email address".
+- **When today's limit is reached:** a message says how many invitations are waiting, and the team sends them the next day.
+- **Reminders:** they go out by themselves from 9 AM where the wedding is, 2 days before each event, with the time, venue, map link and the family's reply. A family added to the event after that moment gets none. Its details say when each reminder goes out, or what became of it.
 - **A family's details:** its link, its reply to each event, and buttons to edit it, make a new link or delete it. A new link stops the old one at once. Deleting and making a new link ask first.
 - **Two people at once:** nobody's save silently undoes someone else's, or deletes a reply that has just arrived. Before an event is taken away from a family, the form shows the reply that would be lost.
-- **Not included yet:** sending invitations by email, and reminders.
+- **Tested:** in a desktop browser at computer and phone sizes, with Resend's test addresses. How the emails look in Gmail, Outlook and on a real phone isn't tested yet.
 
 ### A family's invitation page
 
@@ -177,6 +181,14 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Works now:** the couple's names, city, date and countdown, the next three events that aren't over yet, the total spent, the families invited and how many have replied, the number of vendors, the number of unfinished and overdue tasks, the next three tasks, the replies for each event, the person's name and role, and logging out. People in several weddings' teams can also switch between them.
 - **Managers** don't see the total spent card, or Expenses and Team in the menu.
 
+### Live site
+
+- **Where:** <https://weddingdesk.online>, online since 2 Jan 2027. The address with `www` leads to the same site.
+- **How it runs:** on Vercel's free plan, in the Mumbai region. Its database, in MongoDB Atlas, is separate from the development one. It started empty and has all its indexes.
+- **Updating it:** everything that reaches the `main` branch goes live by itself. Work on `dev` doesn't.
+- **Tried by the product owner:** creating an account and a wedding, and receiving an email.
+- **Not tried there yet:** uploading a photo, a family's link on a real phone, and a printed QR card.
+
 ### Project setup
 
 - **App:** a Next.js project with the design colours and error pages in place.
@@ -187,21 +199,22 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 
 ## What is next
 
-- **Step 5:** batch email and reminders. The product owner decided on 30 Dec 2026 that invitation emails and reminders can wait.
+- **Step 5:** put invitation emails and reminders on the live site, and try them there.
 - **Step 1:** confirming an email after sign-up. The product owner decided it can wait.
 
 ## Still to decide or do before launch
 
-- Put the site online with `APP_URL` set to its real address, because family links are made from it. Then open a family's link on a real phone and in Safari.
-- Make a separate R2 bucket for the live site, and add the site's real address to its CORS policy. Without that, uploads are refused.
-- In that bucket, add a rule that deletes files under `uploads/` after one day. It removes what is left of uploads that were never finished.
-- Print the QR cards only once the site has its real address, because the code contains it.
+- For invitation emails and reminders on the live site: add `CRON_SECRET` and `RESEND_WEBHOOK_SECRET` in Vercel, and a webhook in Resend to `/api/webhooks/resend` for bounced, failed and suppressed emails. Then deploy, and check in Vercel that the schedule `email-reminders` runs.
+- Resend's free plan sends 100 emails a day and 3,000 a month, for all weddings together. Move to a paid plan before several weddings use it, and raise `EMAIL_DAILY_LIMIT`.
+- Open a family's link from the live site on a real phone and in Safari.
+- Upload a photo on the live site. It needs its own R2 bucket, `wedding-desk-live`, with the site's address in its CORS policy and a key for that bucket in Vercel.
+- Check that this bucket has a rule that deletes files under `uploads/` after one day. It removes what is left of uploads that were never finished.
+- Print QR cards only from the live site, because the code contains the site's address. Then scan a printed one with a real phone.
 - Turn on email verification. Until then, sign-up accepts an email without checking who owns it.
 - Along with that, make sign-up give the same answer whether or not an email has an account. Today it says when one already does.
-- Set up the online database (MongoDB Atlas) and create its indexes, as [README.md](../README.md) explains. Development uses a local one.
-- Confirm that the hosting plan (Vercel) allows a public product.
-- Fill in `RESEND_API_KEY` and `EMAIL_FROM` on the live site. The product's domain is set up in Resend.
-- Check that the name and domain are available.
+- Before opening the site to the public, move to Vercel's paid plan or ask Vercel whether the free one is allowed. Its terms limit the free plan to personal or non-commercial use. The product owner chose the free plan for now on 2 Jan 2027.
+- Set up backups of the live database before real couples depend on it.
+- Check that the product's name is free to use.
 - Write a checklist for deleting a couple's data when they ask.
 
 ## Where to read more

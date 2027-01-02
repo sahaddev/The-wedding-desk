@@ -1,8 +1,8 @@
 import "server-only";
 import { z } from "zod";
 
-// Only the settings every page needs. Email and photos have their own below. The schedule's
-// setting is added here when that is built.
+// Only the settings every page needs. Email, photos and the system routes have their own
+// below.
 const envSchema = z.object({
   // The database name is required. Without one, MongoDB silently uses "test".
   MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\/[^/?#]+\/[^/?#]+/),
@@ -63,6 +63,19 @@ export function getPhotoSettings(
   throw new SettingsError(
     `Missing or invalid settings: ${names.join(", ")}. See .env.example.`,
   );
+}
+
+/**
+ * The secret of a route that only Vercel or Resend may call. Without one, such as on a
+ * developer's computer, the route refuses everybody.
+ */
+export function getRouteSecret(
+  name: "CRON_SECRET" | "RESEND_WEBHOOK_SECRET",
+  source: Record<string, string | undefined> = process.env,
+): string {
+  const secret = source[name] ?? "";
+  if (secret.length >= 16) return secret;
+  throw new SettingsError(`Missing or invalid settings: ${name}. See .env.example.`);
 }
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);

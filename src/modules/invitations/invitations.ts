@@ -9,12 +9,13 @@ import { requirePermission } from "@/lib/permissions";
 import { phoneKey } from "@/lib/phone";
 import { AppError } from "@/lib/result";
 import type { TimeZone } from "@/lib/time-zones";
-import { parseInput, phoneNumber, text } from "@/lib/validation";
+import { optionalEmail, parseInput, phoneNumber, text } from "@/lib/validation";
 import { readEvents } from "@/modules/events/events";
 import { hasStarted } from "@/modules/events/times";
 import type { WeddingEvent } from "@/modules/events/types";
 import { inTurn } from "@/modules/weddings/weddings";
 import { type InvitationRecord, invitations } from "./records";
+import { describeReminders, readEmailStatus } from "./status";
 import { listNames, spellReply } from "./summary";
 import type { Invitation, InvitationDetails, InvitedEvent, SeenReply } from "./types";
 
@@ -30,6 +31,7 @@ const invitationDetails = z.object({
     name.replace(PASTED_MARKS, "").trim().replace(/\s+/g, " "),
   ),
   phone: phoneNumber,
+  email: optionalEmail,
   eventIds: z
     .array(
       objectId.transform((id) => id.toHexString()),
@@ -45,6 +47,10 @@ const openedInvitation = z.object({
   opened: z.object({
     familyName: z.string(),
     phone: z.string(),
+    email: z
+      .string()
+      .nullish()
+      .transform((value) => value || null),
     eventIds: z.array(z.string()),
   }),
 });
@@ -65,6 +71,7 @@ const seenReplies = z.object({
 const isSame = (one: InvitationDetails, other: InvitationDetails) =>
   one.familyName === other.familyName &&
   one.phone === other.phone &&
+  one.email === other.email &&
   [...one.eventIds].sort().join() === [...other.eventIds].sort().join();
 
 const notFound = () =>
@@ -86,7 +93,7 @@ export async function getInvitations(
   const localNow = nowIn(timeZone, now);
   return {
     invitations: records
-      .map((record) => toInvitation(record, events, timeZone))
+      .map((record) => toInvitation(record, events, timeZone, now))
       .sort((a, b) => a.familyName.localeCompare(b.familyName)),
     events: events.map((event) => ({
       id: event.id,
@@ -121,7 +128,7 @@ export async function countEventReplies(
   return { families, replies };
 }
 
-/** Adds a family with its own private link. Nothing is sent to them. */
+/** Adds a family with its own private link. Saving sends nothing to them. */
 export async function createInvitation(
   userId: ObjectId,
   weddingId: ObjectId,
@@ -145,7 +152,7 @@ export async function createInvitation(
             ...sameId,
             familyName: details.familyName,
             phone: details.phone,
-            email: null,
+            email: details.email,
             eventIds,
             eventsAdded: eventIds.map((eventId) => ({ eventId, addedAt: now })),
             design: DESIGN,
@@ -212,6 +219,7 @@ export async function updateInvitation(
         ...mine,
         familyName: record.familyName,
         phone: record.phone,
+        email: record.email,
         eventIds: record.eventIds,
         // The family can reply right after the check above.
         replies: {
@@ -227,6 +235,7 @@ export async function updateInvitation(
         $set: {
           familyName: details.familyName,
           phone: details.phone,
+          email: details.email,
           eventIds,
           eventsAdded: eventIds.map(
             (eventId) =>
@@ -282,8 +291,9 @@ function checkRepliesSeen(
 }
 
 /**
- * Gives a family a new link, and the old one stops working at once. `link` is the one the
- * person saw, so two people can't replace it one after the other without knowing.
+ * Gives a family a new link, and the old one stops working at once, also in an email.
+ * `link` is the one the person saw, so two people can't replace it one after the other
+ * without knowing.
  */
 export async function replaceInvitationLink(
   userId: ObjectId,
@@ -293,12 +303,21 @@ export async function replaceInvitationLink(
 ): Promise<void> {
   const access = await requirePermission(userId, weddingId, "invitations");
   const { link } = parseInput(z.object({ link: z.string() }), input);
+  const now = new Date();
   const { record, invitation } = await readInvitation(access.weddingId, invitationId);
   const { matchedCount } =
     invitation.link === link
       ? await invitations().updateOne(
           { _id: invitationId, weddingId: access.weddingId, token: record.token },
-          { $set: { token: newToken(), updatedAt: new Date() } },
+          {
+            $set: {
+              token: newToken(),
+              // The link in an email sent before is dead, so they need a new email.
+              "invitationEmail.status": "not_sent",
+              "invitationEmail.updatedAt": now,
+              updatedAt: now,
+            },
+          },
         )
       : { matchedCount: 0 };
   if (matchedCount === 0) {
@@ -367,14 +386,19 @@ function toInvitation(
   record: WithId<InvitationRecord>,
   events: WeddingEvent[],
   timeZone: TimeZone,
+  now = new Date(),
 ): Invitation {
-  const eventIds = events
-    .map(({ id }) => id)
-    .filter((id) => record.eventIds.some((invited) => invited.equals(id)));
+  const invitedTo = events.filter(({ id }) =>
+    record.eventIds.some((invited) => invited.equals(id)),
+  );
+  const eventIds = invitedTo.map(({ id }) => id);
   return {
     id: record._id.toHexString(),
     familyName: record.familyName,
     phone: record.phone,
+    email: record.email,
+    emailStatus: readEmailStatus(record, timeZone, now),
+    reminders: describeReminders(record, invitedTo, timeZone, now),
     eventIds,
     link: new URL(`/i/${record.token}`, getEnv().APP_URL).href,
     replies: record.replies

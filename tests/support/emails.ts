@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, vi } from "vitest";
 
-type Sent = { to: string; subject: string; html: string; text: string; from: string };
+type Sent = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  from: string;
+  /** Only in an email to a family. */
+  tags?: { name: string; value: string }[];
+};
 
 /** Acts as the live site, with a stand-in for Resend. No test can send a real email. */
 export function catchEmails() {

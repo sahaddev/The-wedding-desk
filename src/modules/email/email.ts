@@ -5,7 +5,8 @@ import { getCollection } from "@/lib/db/client";
 import { getEmailSettings } from "@/lib/env";
 import { logUnexpected } from "@/lib/result";
 import type { EmailMessage } from "./messages";
-import { keepForDeveloper } from "./outbox";
+import { isDevelopment, keepForDeveloper } from "./outbox";
+import { REPORT_TAG } from "./reports";
 
 type Usage = { day: string; sentCount: number };
 
@@ -17,12 +18,20 @@ export class EmailError extends Error {
 
   /** True when nobody knows. A link in that email must then keep working. */
   readonly mayHaveArrived: boolean;
+  /** True when today's emails are used up, so trying again today is no use. */
+  readonly isLimit: boolean;
 
-  constructor(message: string, mayHaveArrived = false) {
+  constructor(
+    message: string,
+    { mayHaveArrived = false, isLimit = false }: Partial<Record<Reason, boolean>> = {},
+  ) {
     super(message);
     this.mayHaveArrived = mayHaveArrived;
+    this.isLimit = isLimit;
   }
 }
+
+type Reason = "mayHaveArrived" | "isLimit";
 
 type Settings = Record<string, string | undefined>;
 
@@ -72,6 +81,46 @@ export async function sendEmail(message: EmailMessage): Promise<"sent" | "kept">
   return "sent";
 }
 
+/**
+ * How much of the daily limit each kind may use up, so that a big round of invitations
+ * can't stop the day's reminders, and neither can stop a password reset.
+ */
+const SHARES = { account: 1, reminder: 0.9, invitation: 0.6 };
+
+export type FamilyOutcome =
+  | "sent"
+  | "failed"
+  /** Nobody knows if it went out. Trying again within a day with the same key is safe. */
+  | "unsure"
+  /** Today's share is used up. Nothing was sent. */
+  | "limit";
+
+/**
+ * Sends an invitation or a reminder. `key` names this one email, and Resend sends the same
+ * key only once in 24 hours. It also comes back with Resend's reports about the email.
+ *
+ * During development it is kept at /dev/emails too. An address that isn't approved then
+ * counts as `failed`, like a team invite that wasn't sent.
+ */
+export async function sendFamilyEmail(
+  message: EmailMessage,
+  kind: "invitation" | "reminder",
+  key: string,
+): Promise<FamilyOutcome> {
+  const note = isDevelopment() ? keepForDeveloper(message) : null;
+  if (!mayEmail(message.to)) return "failed";
+  try {
+    await deliver(message, { kind, key });
+    note?.("sent");
+    return "sent";
+  } catch (error) {
+    note?.("failed");
+    if (error instanceof EmailError && error.isLimit) return "limit";
+    logUnexpected(error);
+    return error instanceof EmailError && error.mayHaveArrived ? "unsure" : "failed";
+  }
+}
+
 // Resend accepts 10 emails a second. A burst waits its turn instead of failing.
 const MOST_WAITS = 3;
 const LONGEST_WAIT_MS = 3_000;
@@ -84,11 +133,15 @@ async function waitAsAsked(response: Response): Promise<void> {
   await new Promise((done) => setTimeout(done, wait));
 }
 
-async function deliver(message: EmailMessage): Promise<void> {
+async function deliver(
+  message: EmailMessage,
+  family?: { kind: "invitation" | "reminder"; key: string },
+): Promise<void> {
   const { RESEND_API_KEY, EMAIL_FROM, EMAIL_DAILY_LIMIT } = getEmailSettings();
   const day = new Date().toISOString().slice(0, 10); // Resend counts days in UTC
-  if (!(await reserveOne(day, EMAIL_DAILY_LIMIT))) {
-    throw new EmailError("The daily email limit is used up.");
+  const share = Math.floor(EMAIL_DAILY_LIMIT * SHARES[family?.kind ?? "account"]);
+  if (!(await reserveOne(day, share))) {
+    throw new EmailError("The daily email limit is used up.", { isLimit: true });
   }
   const request = {
     method: "POST",
@@ -96,11 +149,16 @@ async function deliver(message: EmailMessage): Promise<void> {
       Authorization: `Bearer ${RESEND_API_KEY}`,
       "Content-Type": "application/json",
       // Resend sends the same key only once, so trying again can't send a second email.
-      "Idempotency-Key": randomUUID(),
+      "Idempotency-Key": family?.key ?? randomUUID(),
     },
-    body: JSON.stringify({ from: EMAIL_FROM, ...message }),
+    body: JSON.stringify({
+      from: EMAIL_FROM,
+      ...message,
+      ...(family && { tags: [{ name: REPORT_TAG, value: family.key }] }),
+    }),
   };
   let problem = "";
+  let isLimit = false;
   let mayHaveArrived = false; // stays true, whatever a later attempt answers
   let failures = 0;
   let waits = 0;
@@ -114,6 +172,13 @@ async function deliver(message: EmailMessage): Promise<void> {
       // Only the error's short name. Its message can repeat the address.
       const { name } = (await response.json().catch(() => ({}))) as { name?: unknown };
       problem = `status ${response.status}, ${typeof name === "string" ? name : "no name"}`;
+      // An earlier try with this key did go out, before something in the email changed.
+      if (family && name === "invalid_idempotent_request") {
+        await giveBackOne(day);
+        return;
+      }
+      if (name === "concurrent_idempotent_requests") mayHaveArrived = true;
+      isLimit = name === "daily_quota_exceeded";
       // Not the daily or monthly quota, which also answer 429.
       if (name === "rate_limit_exceeded" && waits < MOST_WAITS) {
         waits++;
@@ -130,9 +195,15 @@ async function deliver(message: EmailMessage): Promise<void> {
     failures++;
   }
   // An email that may have gone out stays counted.
-  if (!mayHaveArrived) await usage().updateOne({ day }, { $inc: { sentCount: -1 } });
-  throw new EmailError(`Resend didn’t accept an email: ${problem}.`, mayHaveArrived);
+  if (!mayHaveArrived) await giveBackOne(day);
+  throw new EmailError(`Resend didn’t accept an email: ${problem}.`, {
+    mayHaveArrived,
+    isLimit: isLimit && !mayHaveArrived,
+  });
 }
+
+const giveBackOne = (day: string) =>
+  usage().updateOne({ day }, { $inc: { sentCount: -1 } });
 
 async function reserveOne(day: string, limit: number, retry = true): Promise<boolean> {
   try {

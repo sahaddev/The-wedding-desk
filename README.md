@@ -73,6 +73,8 @@ Create the indexes in the production database **before the first deploy**, and a
 
 Also set `APP_URL` to the site's `https://` address. In production the app refuses any other kind.
 
+Reminders and reports about undelivered emails need `CRON_SECRET` and `RESEND_WEBHOOK_SECRET`. `.env.example` says what they are. Without them, both addresses refuse everybody.
+
 ## Documents
 
 Start with [docs/decisions.md](docs/decisions.md), which wins over the other documents in `docs/`.

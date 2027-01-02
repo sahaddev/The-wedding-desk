@@ -20,8 +20,23 @@ export type Reply = {
 export type InvitationDetails = {
   familyName: string;
   phone: string;
+  email: string | null;
   eventIds: string[];
 };
+
+/** How a family's invitation email stands, for the address that is saved now. */
+export type EmailStatus = {
+  state: "no_address" | "not_sent" | "sending" | "sent" | "failed";
+  /** The day it was sent, where the wedding is. */
+  sentOn: string | null;
+  /** Goes back to the server with a send, which refuses if someone else was faster. */
+  version: string;
+};
+
+export type Reminder = { eventId: string; text: string };
+
+/** What became of one invitation email. `unsure`: nobody knows if it went out. */
+export type SendOutcome = "sent" | "failed" | "unsure" | "limit";
 
 /** A reply that the team was shown before it took an event away. */
 export type SeenReply = Pick<Reply, "eventId" | "status" | "headcount">;
@@ -32,6 +47,9 @@ export type Invitation = InvitationDetails & {
   /** Anyone who has this link can see the invitation and reply. */
   link: string;
   replies: Reply[];
+  emailStatus: EmailStatus;
+  /** One for each event they are invited to. */
+  reminders: Reminder[];
 };
 
 /** What the Invitations page needs to know about an event. */

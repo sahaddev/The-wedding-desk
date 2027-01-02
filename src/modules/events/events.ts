@@ -22,6 +22,7 @@ import { closeAlbum } from "@/modules/photos/records";
 import { unlinkEvent } from "@/modules/tasks/records";
 import {
   inTurn,
+  listWeddingsOn,
   readSharedDetails,
   saveSharedDetails,
   updateWedding,
@@ -184,6 +185,16 @@ export async function getUpcomingEvents(
     upcoming: all.filter((event) => !isOver(event, localNow)).slice(0, 3),
     hasEvents: all.length > 0,
   };
+}
+
+/** For reminders: the weddings with an event on one of these days. */
+export async function listWeddingsWithEvents(days: string[]): Promise<ObjectId[]> {
+  const [own, weddingEvents] = await Promise.all([
+    events().distinct("weddingId", { day: { $in: days } }),
+    listWeddingsOn(days), // the Wedding event's day is kept in the wedding
+  ]);
+  const all = [...own, ...weddingEvents];
+  return [...new Map(all.map((id) => [id.toHexString(), id])).values()];
 }
 
 const isUploadToken = (token: unknown): token is string =>
@@ -443,7 +454,7 @@ export async function updateWeddingAndEvent(
  * the event's tasks stay without it. Invited families lose the event and their reply to it.
  * `seenReplies` is how many replies the person was told about. If there are more by now,
  * nothing is deleted and this throws `CONFLICT`, as it does while the event has photos.
- * Reminders must be handled here too once they are built.
+ * Reminders need nothing more, because they are made from what is saved when they go out.
  */
 export async function deleteEvent(
   userId: ObjectId,

@@ -12,17 +12,28 @@ import {
   describeReplies,
   matchReplies,
   type ReplySummary,
+  spellEmailStatus,
   summarize,
 } from "@/modules/invitations/summary";
-import type { Invitation, InvitedEvent } from "@/modules/invitations/types";
+import type { EmailStatus, Invitation, InvitedEvent } from "@/modules/invitations/types";
 import { addButtonClass, EmptyList, textButtonClass } from "../empty-list";
 import { Icon } from "../icons";
 import { useRecordPanel } from "../use-record-panel";
 import { FamilyForm } from "./family-form";
 import { AddedPanel, FamilyDetails } from "./family-panels";
+import { LimitNotice, SendEmails } from "./send-emails";
 import { ChooseEvents, CopyLink, ShareOnWhatsApp } from "./share-link";
 
 const PAGE_SIZE = 50;
+
+const EMAIL_FILTERS = {
+  "": "All",
+  not_sent: "Not emailed yet",
+  failed: "Couldn’t send",
+  no_address: "No email address",
+} satisfies Partial<Record<EmailStatus["state"] | "", string>>;
+
+type EmailFilter = keyof typeof EMAIL_FILTERS;
 
 type Props = {
   weddingId: string;
@@ -36,6 +47,8 @@ type Props = {
 export function InvitationBoard({ weddingId, couple, invitations, events }: Props) {
   const [search, setSearch] = useState("");
   const [eventId, setEventId] = useState("");
+  const [emailFilter, setEmailFilter] = useState<EmailFilter>("");
+  const [waiting, setWaiting] = useState(0);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [news, setNews] = useState("");
   const [added, setAdded] = useState<Invitation | null>(null);
@@ -53,7 +66,9 @@ export function InvitationBoard({ weddingId, couple, invitations, events }: Prop
   const wanted = useDeferredValue(search);
   const matching = invitations.filter(
     (family) =>
-      (!chosenEvent || family.eventIds.includes(chosenEvent)) && matches(family, wanted),
+      (!chosenEvent || family.eventIds.includes(chosenEvent)) &&
+      (!emailFilter || family.emailStatus.state === emailFilter) &&
+      matches(family, wanted),
   );
   const shown = matching.slice(0, limit);
   const isEmpty = invitations.length === 0;
@@ -61,15 +76,29 @@ export function InvitationBoard({ weddingId, couple, invitations, events }: Prop
   function clearFilters() {
     setSearch("");
     setEventId("");
+    setEmailFilter("");
     setLimit(PAGE_SIZE);
   }
+
+  function filterByEmail(state: EmailFilter) {
+    setEmailFilter(state);
+    setLimit(PAGE_SIZE);
+  }
+
+  // Not the ones whose every event has started. Their details can still send it.
+  const unsent = invitations.filter(
+    (family) =>
+      ["not_sent", "failed"].includes(family.emailStatus.state) &&
+      canReply(family, events),
+  );
+  const hasEmails = invitations.some(({ email }) => email);
 
   const addButton =
     events.length > 0 ? (
       <Link
         {...details.linkTo("new")}
         onClickCapture={() => setAdded(null)}
-        className={addButtonClass}
+        className={unsent.length > 0 ? secondButtonClass : addButtonClass}
       >
         <Icon name="add" className="size-4.5" />
         Add family
@@ -87,7 +116,7 @@ export function InvitationBoard({ weddingId, couple, invitations, events }: Prop
 
   return (
     <>
-      <div className="flex items-start justify-between gap-5">
+      <div className="flex items-start justify-between gap-5 max-md:flex-col">
         <div>
           <h1 className="text-heading font-serif text-[32px] leading-10 lg:text-[44px] lg:leading-[52px]">
             Invitations
@@ -96,11 +125,23 @@ export function InvitationBoard({ weddingId, couple, invitations, events }: Prop
             <p className="text-muted mt-1">{describeReplies(invitations, events)}</p>
           )}
         </div>
-        {!isEmpty && <div className="max-md:hidden">{addButton}</div>}
+        {!isEmpty && (
+          <SendEmails
+            weddingId={weddingId}
+            families={unsent}
+            hasEmails={hasEmails}
+            onLimit={setWaiting}
+            onNews={setNews}
+          >
+            {addButton}
+          </SendEmails>
+        )}
       </div>
       <p role="status" className="sr-only">
         {news}
       </p>
+
+      {waiting > 0 && <LimitNotice waiting={waiting} onClose={() => setWaiting(0)} />}
 
       {(details.isMissing || editing.isMissing) && (
         <div className="mt-5 -mb-2">
@@ -171,6 +212,44 @@ export function InvitationBoard({ weddingId, couple, invitations, events }: Prop
                 />
               </div>
             )}
+            <div className="relative md:hidden">
+              <select
+                aria-label="Show families by email"
+                value={emailFilter}
+                onChange={(event) => filterByEmail(event.target.value as EmailFilter)}
+                className="bg-card border-line text-body hover:border-heading focus-visible:outline-main h-12 w-full appearance-none truncate rounded-lg border pr-9 pl-3.5 text-[15px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                {Object.entries(EMAIL_FILTERS).map(([state, label]) => (
+                  <option key={state} value={state}>
+                    {state ? label : "All emails"}
+                  </option>
+                ))}
+              </select>
+              <Icon
+                name="down"
+                className="text-muted pointer-events-none absolute inset-y-0 right-3 my-auto size-4"
+              />
+            </div>
+          </div>
+          <div
+            role="group"
+            aria-label="Show families by email"
+            className="mt-4 flex flex-wrap gap-2 max-md:hidden"
+          >
+            {(Object.keys(EMAIL_FILTERS) as EmailFilter[]).map((state) => {
+              const isChosen = state === emailFilter;
+              return (
+                <button
+                  key={state}
+                  type="button"
+                  aria-pressed={isChosen}
+                  onClick={() => filterByEmail(state)}
+                  className={`focus-visible:outline-main h-11 shrink-0 rounded-full border px-4 text-[15px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-3 ${isChosen ? "bg-main border-main text-card focus-visible:outline-card" : "bg-card border-line text-muted hover:border-main/50"}`}
+                >
+                  {EMAIL_FILTERS[state]}
+                </button>
+              );
+            })}
           </div>
 
           {matching.length > 0 ? (
@@ -193,7 +272,9 @@ export function InvitationBoard({ weddingId, couple, invitations, events }: Prop
               <h2 className="text-heading font-serif text-2xl leading-8">
                 No families match
               </h2>
-              <p className="text-muted mt-1.5">Try another name or event.</p>
+              <p className="text-muted mt-1.5">
+                Try another name, event or email filter.
+              </p>
               <button
                 type="button"
                 onClick={clearFilters}
@@ -344,6 +425,17 @@ const PILLS = {
   none: "bg-chip text-muted",
 };
 
+const EMAIL_TEXTS: Record<EmailStatus["state"], string> = {
+  sent: "text-main",
+  failed: "text-bronze",
+  sending: "text-muted",
+  not_sent: "text-muted",
+  no_address: "text-muted",
+};
+
+const secondButtonClass =
+  "border-main/40 text-heading hover:border-heading hover:bg-section bg-card flex items-center justify-center gap-2 rounded-xl border px-7 py-[13px] text-[15px] leading-5 font-semibold transition-colors";
+
 function FamilyRow({
   family,
   events,
@@ -392,14 +484,30 @@ function FamilyRow({
         ))}
       </ul>
       <p
-        className={`flex w-40 shrink-0 items-center gap-2 text-[15px] leading-5 font-medium max-md:hidden ${TEXTS[summary.state]}`}
+        className={`hidden items-center gap-2 text-sm leading-5 max-md:mt-3 max-md:flex ${EMAIL_TEXTS[family.emailStatus.state]}`}
       >
-        <span
-          aria-hidden
-          className={`size-2 shrink-0 rounded-full ${DOTS[summary.state]}`}
+        <Icon
+          name={family.emailStatus.state === "failed" ? "info" : "invitations"}
+          className="size-4.5"
         />
-        {summary.text}
+        {spellEmailStatus(family.emailStatus)}
       </p>
+      <div className="w-44 shrink-0 max-md:hidden">
+        <p
+          className={`flex items-center gap-2 text-[15px] leading-5 font-medium ${TEXTS[summary.state]}`}
+        >
+          <span
+            aria-hidden
+            className={`size-2 shrink-0 rounded-full ${DOTS[summary.state]}`}
+          />
+          {summary.text}
+        </p>
+        <p
+          className={`mt-1 pl-4 text-sm leading-5 ${EMAIL_TEXTS[family.emailStatus.state]}`}
+        >
+          {spellEmailStatus(family.emailStatus)}
+        </p>
+      </div>
       {family.eventIds.length > 0 ? (
         <div className="grid grid-cols-2 gap-2.5 max-md:mt-4 md:ml-auto">
           <CopyLink family={family} look="row" />

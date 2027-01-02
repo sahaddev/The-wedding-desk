@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Field } from "@/app/(auth)/form-parts";
+import { EMAIL_HELP, isEmail } from "@/lib/email-address";
 import { checkPhone, readPhone } from "@/lib/phone";
 import type { Result } from "@/lib/result";
 import type {
@@ -22,21 +23,29 @@ import { EventChoices, joinIds, readChosen, splitIds } from "./event-choices";
 const LABELS = {
   familyName: "Family name",
   phone: "Phone number",
+  email: "Email",
   eventIds: "Events",
 };
 
 type Answers = Record<keyof typeof LABELS, string>;
 
-const EMPTY: Answers = { familyName: "", phone: "", eventIds: "" };
+const EMPTY: Answers = { familyName: "", phone: "", email: "", eventIds: "" };
 
-const toAnswers = ({ familyName, phone, eventIds }: InvitationDetails): Answers => ({
+const toAnswers = ({
   familyName,
   phone,
+  email,
+  eventIds,
+}: InvitationDetails): Answers => ({
+  familyName,
+  phone,
+  email: email ?? "",
   eventIds: joinIds(eventIds),
 });
 
-const toDetails = ({ eventIds, ...rest }: Answers): InvitationDetails => ({
+const toDetails = ({ email, eventIds, ...rest }: Answers): InvitationDetails => ({
   ...rest,
+  email: email || null,
   eventIds: splitIds(eventIds),
 });
 
@@ -46,6 +55,7 @@ const read = (form: HTMLFormElement): Answers => {
     familyName: readField(form, "familyName"),
     // Other spaces in the same number are no edit.
     phone: readPhone(phone) ?? phone,
+    email: readField(form, "email").toLowerCase(), // as the server saves it
     eventIds: readChosen(form),
   };
 };
@@ -54,6 +64,7 @@ function check(form: HTMLFormElement, answers: Answers) {
   const wrong = findMistakes(form, answers, ["familyName", "phone"]) ?? {};
   const phone = checkPhone(answers.phone);
   if (!wrong.phone && "problem" in phone) wrong.phone = phone.problem;
+  if (answers.email && !isEmail(answers.email)) wrong.email = EMAIL_HELP;
   if (!answers.eventIds) wrong.eventIds = "Choose at least one event";
   return Object.keys(wrong).length > 0 ? wrong : null;
 }
@@ -145,6 +156,14 @@ export function FamilyForm({
             placeholder="98765 43210"
             autoComplete="off"
             required
+          />
+          <Field
+            {...field("email")}
+            type="email"
+            optional
+            placeholder="nair@example.com"
+            autoComplete="off"
+            help="Used for the invitation and a reminder 2 days before each event."
           />
           <EventChoices
             {...field("eventIds")}

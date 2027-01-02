@@ -34,12 +34,15 @@ export function SidePanel({
     <dialog
       ref={panel}
       aria-labelledby="panel-title"
+      // A question inside the panel tells the panel too when it closes, so look at which.
       onCancel={(event) => {
+        if (event.target !== panel.current) return;
         event.preventDefault();
         closeLink.current?.click();
       }}
       // Browsers can close it without a chance to stop them, such as on a second Escape.
-      onClose={() => {
+      onClose={({ target }) => {
+        if (target !== panel.current) return;
         panel.current?.showModal();
         closeLink.current?.click();
       }}
