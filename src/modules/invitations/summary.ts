@@ -109,6 +109,7 @@ export const spellEmailStatus = ({ state, sentOn }: EmailStatus) =>
     : {
         sent: "Email sent",
         failed: "Couldn’t send",
+        unsure: "Not sure it was sent",
         sending: "Being sent",
         not_sent: "Not emailed yet",
         no_address: "No email address",

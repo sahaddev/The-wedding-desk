@@ -105,13 +105,17 @@ async function team() {
     });
   };
   /** Sends from a page that shows `family`. */
-  const mail = (family: Invitation, now?: Date, by = user) =>
+  const mail = (
+    family: Invitation,
+    options?: Parameters<typeof sendInvitation>[4],
+    by = user,
+  ) =>
     sendInvitation(
       by,
       wedding,
       new ObjectId(family.id),
       { email: family.email, version: family.emailStatus.version },
-      now,
+      options,
     );
   return { user, wedding, addEvent, sangeet, reception, add, read, update, mail };
 }
@@ -269,7 +273,10 @@ describe("an invitation email", () => {
     const family = await add();
     resend.isDown = true;
     expect((await mail(family)).outcome).toBe("unsure");
-    expect((await read(family)).emailStatus.state).toBe("failed");
+    expect((await read(family)).emailStatus).toMatchObject({
+      state: "unsure",
+      isRetrySafe: true,
+    });
     resend.isDown = false;
     expect((await mail(await read(family))).outcome).toBe("sent");
     expect(new Set(resend.keys).size).toBe(1);
@@ -284,8 +291,25 @@ describe("an invitation email", () => {
         },
       },
     );
-    await mail(await read(family));
+    const old = await read(family);
+    expect(old.emailStatus).toMatchObject({ state: "unsure", isRetrySafe: false });
+    await expect(mail(old, { isRound: true })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    expect(sent).toHaveLength(1);
+    await mail(old); // the team's own choice, after a warning
     expect(new Set(resend.keys).size).toBe(2);
+  });
+
+  it("stays unsure when a second try is refused", async () => {
+    const { add, read, mail } = await team();
+    const family = await add();
+    resend.next = ["lost", { status: 422, name: "validation_error" }];
+    expect((await mail(family)).outcome).toBe("unsure");
+    resend.next = [{ status: 422, name: "validation_error" }];
+    expect((await mail(await read(family), { isRound: true })).outcome).toBe("unsure");
+    expect((await mail(await read(family))).outcome).toBe("sent");
+    expect(new Set(resend.keys).size).toBe(1);
   });
 
   it("knows that an email went out when Resend says the key was used", async () => {
@@ -314,7 +338,7 @@ describe("an invitation email", () => {
     expect((await read(family)).emailStatus.state).toBe("sending");
     await expect(mail(await read(family))).rejects.toMatchObject({ code: "CONFLICT" });
     await stopped(5);
-    expect((await read(family)).emailStatus.state).toBe("failed");
+    expect((await read(family)).emailStatus.state).toBe("unsure");
     expect((await mail(await read(family))).outcome).toBe("sent");
     expect(new Set(resend.keys).size).toBe(1);
   });
@@ -329,6 +353,17 @@ describe("an invitation email", () => {
     expect((await mail(fourth)).outcome).toBe("limit");
     expect((await read(fourth)).emailStatus.state).toBe("not_sent");
     expect(sent).toHaveLength(3);
+  });
+
+  it.each([
+    ["daily_quota_exceeded", "limit"],
+    ["monthly_quota_exceeded", "month_limit"],
+  ])("says that a limit is reached for Resend's %s", async (name, outcome) => {
+    const { add, read, mail } = await team();
+    const family = await add();
+    resend.next = [{ status: 429, name }];
+    expect((await mail(family)).outcome).toBe(outcome);
+    expect((await read(family)).emailStatus.state).toBe("not_sent");
   });
 
   it("protects one inbox from too many", async () => {
@@ -491,6 +526,104 @@ describe("reminders", () => {
     await invitations().updateOne({}, { $set: { "reminders.0.attempts": 4 } });
     await sendDueReminders(NINE);
     expect(sent).toHaveLength(1);
+  });
+
+  it("are tried again in the right place of a family's list", async () => {
+    const { add, sangeet, reception, addEvent } = await team();
+    const haldi = await addEvent({ name: "Haldi", day: addDays(DAY, 3) });
+    for (const eventIds of [
+      [haldi, reception, sangeet],
+      [sangeet, haldi, reception],
+    ]) {
+      await invitations().deleteMany({});
+      sent.length = 0;
+      await add({ eventIds });
+      // An older reminder, which has to stay as it is.
+      const other = {
+        id: new ObjectId(),
+        eventId: new ObjectId(haldi),
+        day: DAY,
+        to: "nair@example.com",
+        status: "sent",
+        attempts: 1,
+        updatedAt: new Date(0),
+      };
+      await invitations().updateOne({}, { $set: { reminders: [other] } });
+      resend.next = [{ status: 422, name: "validation_error" }];
+      await sendDueReminders(NINE);
+      resend.next = [{ status: 422, name: "validation_error" }];
+      await sendDueReminders(NINE);
+      const { reminders } = (await invitations().findOne({}))!;
+      expect(reminders).toHaveLength(2);
+      expect(reminders[0]).toEqual(other);
+      expect(reminders[1]).toMatchObject({ status: "failed", attempts: 2 });
+      await sendDueReminders(NINE);
+      await sendDueReminders(NINE);
+      expect(sent).toHaveLength(1);
+      const after = (await invitations().findOne({}))!;
+      expect(after.reminders[1]).toMatchObject({ status: "sent", attempts: 3 });
+    }
+  });
+
+  it.each(["unsure", "lost", "sent"])(
+    "go to a corrected address after the first was %s",
+    async (status) => {
+      const { add, read, update } = await team();
+      const family = await add({ email: "wrong@example.com" });
+      if (status === "unsure") resend.next = ["lost", "lost"];
+      await sendDueReminders(NINE);
+      if (status === "lost") {
+        vi.stubEnv("RESEND_WEBHOOK_SECRET", SECRET);
+        await receiveReport(signed(report("email.bounced", lastKey())));
+      }
+      sent.length = 0;
+      const first = resend.keys[0];
+      await update(family, { email: "nair@example.com" });
+      await sendDueReminders(NINE);
+      await sendDueReminders(NINE);
+      expect(sent.map(({ to }) => to)).toEqual(["nair@example.com"]);
+      expect(resend.keys.at(-1)).not.toBe(first);
+      expect((await read(family)).reminders[0]!.text).toBe("Sent");
+
+      // A late report about the first address says nothing about the new one.
+      vi.stubEnv("RESEND_WEBHOOK_SECRET", SECRET);
+      await receiveReport(signed(report("email.bounced", first!)));
+      expect((await read(family)).reminders[0]!.text).toBe("Sent");
+    },
+  );
+
+  it.each([
+    ["moves", { day: addDays(DAY, 7) }, 1],
+    ["changes its venue", { venue: "Lotus Hall" }, 2],
+  ])("notice when the event %s during a run", async (_, changes, count) => {
+    const { add, sangeet } = await team();
+    await add();
+    await add({ email: "menon@example.com" });
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const response = await answer(url, init);
+      await database.db
+        .collection("events")
+        .updateOne({ _id: new ObjectId(sangeet) }, { $set: changes });
+      return response;
+    });
+    await sendDueReminders(NINE);
+    expect(sent).toHaveLength(count);
+    expect(sent[0]!.text).toContain("Rose Hall");
+    if (count === 2) expect(sent[1]!.text).toContain("Lotus Hall");
+  });
+
+  it("wait when the month's emails are used up, without using up their tries", async () => {
+    const { add } = await team();
+    await add();
+    const full = { status: 429, name: "monthly_quota_exceeded" };
+    for (let run = 0; run < 7; run++) {
+      resend.next = [full];
+      expect(await sendDueReminders(NINE)).toMatchObject({ isLimitReached: true });
+    }
+    const { reminders } = (await invitations().findOne({}))!;
+    expect(reminders).toMatchObject([{ status: "waiting", attempts: 0 }]);
+    expect(await sendDueReminders(NINE)).toMatchObject({ sent: 1 });
   });
 
   it("have room left after a day full of invitations, and wait at their own limit", async () => {

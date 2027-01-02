@@ -46,7 +46,7 @@ Decided by the product owner on 2 Jan 2027:
 These were chosen by Claude while building, on 2 Jan 2027. The product owner can change them:
 
 - **No queue:** each family's record says how its emails stand, so the `emailJobs` collection and batches aren't used. The team's page sends one family after the other and shows the progress. If the page is closed, the rest stay "Not emailed yet". Nothing goes out later by itself.
-- **Never twice:** an email is written into the family's record before it is sent, so two people or two clicks can't send the same one. If Resend's answer never came, a new try within 23 hours has the same key, and Resend then sends it only once.
+- **Never twice:** an email is written into the family's record before it is sent, so two people or two clicks can't send the same one. If Resend's answer never came, a new try within 23 hours has the same key, and Resend then sends it only once. After that the family shows "Not sure it was sent", "Send emails" leaves it out, and sending to it alone warns that it could arrive twice.
 - **Shares of the daily limit:** invitations can use up to 60% of it and reminders up to 90%. The rest is kept for account emails, which are never queued. On Resend's free plan that is 60 invitations a day.
 - **Limit for each address:** 5 invitation emails a day, across all weddings.
 - **Who gets an email from "Send emails":** families with an address that haven't been emailed or whose email couldn't be sent, and with an event that hasn't started yet.
@@ -54,6 +54,10 @@ These were chosen by Claude while building, on 2 Jan 2027. The product owner can
 - **The same address twice:** allowed, because one person can look after two families.
 - **When reminders run:** Vercel Schedules starts a job every 15 minutes, which on the free plan can be up to 15 minutes late. A reminder that failed or was missed is tried again until midnight that day, at most 5 times. After that it isn't sent, because "in 2 days" would be wrong.
 - **Who is reminded:** every family with an address that is invited to the event, whatever it replied.
+- **A corrected address on the reminder day:** the new address gets a reminder of its own, whatever happened to the first one.
+- **An event that changes during a run:** it is read again before each email. If it moved to another day, the rest of its reminders aren't sent.
+- **The monthly limit:** reaching it stops a round or a run like the daily one, but the message doesn't say "tomorrow".
+- **Leaving while emails are being sent:** "Stop and leave" stops after the email that is on its way.
 - **Moved events:** nothing has to be cancelled, because reminders are made from what is saved when they go out. An event that moves after its reminder gets a new one for its new day.
 - **Emails that bounce:** Resend reports them, and the family then shows "Couldn't send".
 - **Designs:** the other product name, guest counts and short links that some Stitch screens show were left out.

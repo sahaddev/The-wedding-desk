@@ -69,7 +69,9 @@ export async function sendInRoundAction(
   input: unknown,
 ): Sending {
   return asUser(weddingId, (userId, wedding) =>
-    sendInvitation(userId, wedding, parseInput(objectId, invitationId), input),
+    sendInvitation(userId, wedding, parseInput(objectId, invitationId), input, {
+      isRound: true,
+    }),
   );
 }
 

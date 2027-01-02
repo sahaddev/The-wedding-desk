@@ -25,8 +25,10 @@ import {
   type ReminderRecord,
 } from "./records";
 import {
+  canKeepKey,
   isReminderTime,
   isStuck,
+  isUnsure,
   REMINDER_DAYS,
   STUCK_AFTER_MS,
   wasAddedLate,
@@ -39,9 +41,6 @@ const RECIPIENT_LIMIT = {
   minutes: 24 * 60,
   message: "This email address has been sent enough invitations for now.",
 };
-
-// Resend remembers a key for 24 hours. A little less, so a try can't just miss it.
-const KEY_LASTS_MS = 23 * 60 * 60_000;
 
 const sendInput = z.object({
   /** What the person was looking at. */
@@ -65,7 +64,8 @@ export async function sendInvitation(
   weddingId: ObjectId,
   invitationId: ObjectId,
   input: unknown,
-  now = new Date(),
+  /** `isRound`: one of many. It then refuses a family that could get the email twice. */
+  { isRound = false, now = new Date() }: { isRound?: boolean; now?: Date } = {},
 ): Promise<{ outcome: SendOutcome; version: string }> {
   const access = await requirePermission(userId, weddingId, "invitations");
   const seen = parseInput(sendInput, input);
@@ -85,8 +85,7 @@ export async function sendInvitation(
   if (!to || to !== seen.email || last.updatedAt.toISOString() !== seen.version) {
     throw changedByOther();
   }
-  const isOver = isStuck(last, now);
-  if (last.status === "sending" && !isOver) {
+  if (last.status === "sending" && !isStuck(last, now)) {
     throw new AppError("CONFLICT", "This invitation is being sent right now.");
   }
   const invitedTo = events.filter(({ id }) =>
@@ -96,12 +95,10 @@ export async function sendInvitation(
     throw new AppError("CONFLICT", "Choose an event for this family first.");
   }
 
-  // After a try that nobody knows the end of, the same key makes a second email impossible.
-  const keepsKey =
-    last.to === to &&
-    (last.status === "unsure" || isOver) &&
-    last.keyUsedAt !== undefined &&
-    now.getTime() - last.keyUsedAt.getTime() < KEY_LASTS_MS;
+  const keepsKey = canKeepKey(last, to, now);
+  if (isRound && !keepsKey && last.to === to && isUnsure(last, now)) {
+    throw new AppError("CONFLICT", "This family may have its invitation already.");
+  }
   const sendNumber = keepsKey ? last.sendNumber : last.sendNumber + 1;
   const later = (time: Date) => new Date(Math.max(time.getTime(), Date.now()) + 1);
   const taken: InvitationEmail = {
@@ -132,7 +129,7 @@ export async function sendInvitation(
 
     const localNow = nowIn(timeZone, now);
     const open = invitedTo.filter((event) => !hasStarted(event, localNow));
-    const outcome = await sendFamilyEmail(
+    const answer = await sendFamilyEmail(
       invitationEmail(
         { to, familyName: record.familyName, couple, token: record.token },
         (open.length > 0 ? open : invitedTo).map((event) => toEmail(event, timeZone)),
@@ -141,6 +138,8 @@ export async function sendInvitation(
       "invitation",
       `invitation-${record._id.toHexString()}-${sendNumber}`,
     );
+    // A refusal now says nothing about the earlier try, which may have gone out.
+    const outcome = answer === "failed" && keepsKey ? "unsure" : answer;
     isSpent = outcome === "sent" || outcome === "unsure";
     const updatedAt = later(taken.updatedAt);
     await invitations().updateOne(
@@ -151,7 +150,7 @@ export async function sendInvitation(
         "invitationEmail.updatedAt": taken.updatedAt,
       },
       {
-        $set: { invitationEmail: { ...after(outcome, last, taken, isOver), updatedAt } },
+        $set: { invitationEmail: { ...after(outcome, last, taken), updatedAt } },
       },
     );
     return { outcome, version: updatedAt.toISOString() };
@@ -164,10 +163,11 @@ function after(
   outcome: FamilyOutcome,
   last: InvitationEmail,
   taken: InvitationEmail,
-  wasStuck: boolean,
 ): InvitationEmail {
   // Nothing went out, so everything stays as it was before.
-  if (outcome === "limit") return wasStuck ? { ...last, status: "unsure" } : last;
+  if (outcome === "limit" || outcome === "month_limit") {
+    return last.status === "sending" ? { ...last, status: "unsure" } : last;
+  }
   return { ...taken, status: outcome, ...(outcome === "sent" && { sentAt: new Date() }) };
 }
 
@@ -217,28 +217,24 @@ async function remindWedding(
 ): Promise<void> {
   const { events, timeZone } = await readEvents(weddingId);
   const localNow = nowIn(timeZone, now);
-  const due = events.filter(({ day }) => day && isReminderTime(day, localNow));
-  if (due.length === 0) return;
-  const couple = await readCoupleNames(weddingId);
-  for (const event of due) {
-    const eventId = new ObjectId(event.id);
-    const day = event.day!;
+  for (const { id, day } of events) {
+    if (!day || !isReminderTime(day, localNow)) continue;
+    const eventId = new ObjectId(id);
     const families = await invitations()
-      .find({
-        weddingId,
-        eventIds: eventId,
-        email: { $ne: null },
-        reminders: {
-          $not: { $elemMatch: { eventId, day, status: { $in: ["sent", "lost"] } } },
-        },
-      })
+      .find({ weddingId, eventIds: eventId, email: { $ne: null } })
       .toArray();
     for (const family of families) {
       if (Date.now() >= stopAt) return;
-      if (wasAddedLate(family, { id: event.id, day }, timeZone)) continue;
+      if (isReminded(family, eventId, day)) continue;
+      if (wasAddedLate(family, { id, day }, timeZone)) continue;
+      // Again for each family, because someone can change the event during a long run.
+      const latest = await readEvents(weddingId);
+      const event = latest.events.find((one) => one.id === id);
+      if (event?.day !== day || latest.timeZone !== timeZone) break;
+      const couple = await readCoupleNames(weddingId);
       const outcome = await remindFamily(family, event, { couple, timeZone, day });
       if (outcome === "sent") run.sent++;
-      else if (outcome === "limit") {
+      else if (outcome === "limit" || outcome === "month_limit") {
         run.isLimitReached = true;
         return;
       } else if (outcome) run.failed++;
@@ -246,32 +242,46 @@ async function remindWedding(
   }
 }
 
+/** Whether this address has had the reminder, or Resend said that it can't be reached. */
+const isReminded = (family: InvitationRecord, eventId: ObjectId, day: string) =>
+  family.reminders?.some(
+    (one) =>
+      one.eventId.equals(eventId) &&
+      one.day === day &&
+      one.to === family.email &&
+      ["sent", "lost"].includes(one.status),
+  );
+
 async function remindFamily(
   { _id, email }: WithId<InvitationRecord>,
   event: WeddingEvent,
   { couple, timeZone, day }: { couple: Couple; timeZone: TimeZone; day: string },
 ): Promise<FamilyOutcome | null> {
+  if (!email) return null;
   const eventId = new ObjectId(event.id);
-  const family = await takeReminder({ _id, email, eventIds: eventId }, eventId, day);
-  if (!family?.email) return null; // another run has it, or the family changed
-  const { familyName, token, replies } = family;
+  const taken = await takeReminder(_id, { eventId, day, to: email });
+  if (!taken) return null; // another run has it, or the family changed
+  const { familyName, token, replies } = taken.family;
   const reply = replies.find((one) => one.eventId.equals(eventId)) ?? null;
   const outcome = await sendFamilyEmail(
     reminderEmail(
-      { to: family.email, familyName, couple, token },
+      { to: email, familyName, couple, token },
       toEmail(event, timeZone),
       reply,
     ),
     "reminder",
-    `reminder-${_id.toHexString()}-${event.id}-${day}`,
+    `reminder-${_id.toHexString()}-${taken.id.toHexString()}`,
   );
-  const status: ReminderRecord["status"] = outcome === "limit" ? "waiting" : outcome;
+  const isLimit = outcome === "limit" || outcome === "month_limit";
   await invitations().updateOne(
-    { _id, reminders: { $elemMatch: { eventId, day, status: "sending" } } },
+    { _id, reminders: { $elemMatch: { id: taken.id, status: "sending" } } },
     {
-      $set: { "reminders.$.status": status, "reminders.$.updatedAt": new Date() },
+      $set: {
+        "reminders.$.status": isLimit ? "waiting" : outcome,
+        "reminders.$.updatedAt": new Date(),
+      },
       // Waiting for the limit isn't a failed try.
-      ...(outcome === "limit" && { $inc: { "reminders.$.attempts": -1 } }),
+      ...(isLimit && { $inc: { "reminders.$.attempts": -1 } }),
     },
   );
   return outcome;
@@ -279,28 +289,28 @@ async function remindFamily(
 
 /** Notes that a reminder is being sent, and returns the family, if nobody else has it. */
 async function takeReminder(
-  family: { _id: ObjectId; email: string | null; eventIds: ObjectId },
-  eventId: ObjectId,
-  day: string,
-): Promise<WithId<InvitationRecord> | null> {
+  _id: ObjectId,
+  which: Pick<ReminderRecord, "eventId" | "day" | "to">,
+): Promise<{ id: ObjectId; family: WithId<InvitationRecord> } | null> {
   const now = new Date();
+  const family = { _id, email: which.to, eventIds: which.eventId };
+  const id = new ObjectId();
   const first = await invitations().findOneAndUpdate(
-    { ...family, reminders: { $not: { $elemMatch: { eventId, day } } } },
+    { ...family, reminders: { $not: { $elemMatch: which } } },
     {
       $push: {
-        reminders: { eventId, day, status: "sending", attempts: 1, updatedAt: now },
+        reminders: { ...which, id, status: "sending", attempts: 1, updatedAt: now },
       },
     },
     { returnDocument: "after" },
   );
-  if (first) return first;
-  return invitations().findOneAndUpdate(
+  if (first) return { id, family: first };
+  const again = await invitations().findOneAndUpdate(
     {
       ...family,
       reminders: {
         $elemMatch: {
-          eventId,
-          day,
+          ...which,
           attempts: { $lt: MOST_ATTEMPTS },
           $or: [
             { status: { $in: ["failed", "unsure", "waiting"] } },
@@ -313,11 +323,23 @@ async function takeReminder(
       },
     },
     {
-      $set: { "reminders.$.status": "sending", "reminders.$.updatedAt": now },
-      $inc: { "reminders.$.attempts": 1 },
+      $set: { "reminders.$[mine].status": "sending", "reminders.$[mine].updatedAt": now },
+      $inc: { "reminders.$[mine].attempts": 1 },
     },
-    { returnDocument: "after" },
+    {
+      // Not `reminders.$`: the filter also matches in `eventIds`, and MongoDB could take
+      // the position from there.
+      arrayFilters: [
+        { "mine.eventId": which.eventId, "mine.day": which.day, "mine.to": which.to },
+      ],
+      returnDocument: "after",
+    },
   );
+  const mine = again?.reminders?.find(
+    ({ eventId, day, to }) =>
+      eventId.equals(which.eventId) && day === which.day && to === which.to,
+  );
+  return again && mine ? { id: mine.id, family: again } : null;
 }
 
 /** Notes that an email didn't arrive, such as at an address that doesn't exist. */
@@ -339,12 +361,12 @@ export async function noteLostEmail(key: string): Promise<void> {
     );
     return;
   }
-  const reminder = /^reminder-([0-9a-f]{24})-([0-9a-f]{24})-(\d{4}-\d\d-\d\d)$/.exec(key);
+  const reminder = /^reminder-([0-9a-f]{24})-([0-9a-f]{24})$/.exec(key);
   if (!reminder) return;
   await invitations().updateOne(
     {
       _id: new ObjectId(reminder[1]),
-      reminders: { $elemMatch: { eventId: new ObjectId(reminder[2]), day: reminder[3] } },
+      "reminders.id": new ObjectId(reminder[2]),
     },
     { $set: { "reminders.$.status": "lost", "reminders.$.updatedAt": new Date() } },
   );

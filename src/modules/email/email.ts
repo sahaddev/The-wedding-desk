@@ -18,20 +18,23 @@ export class EmailError extends Error {
 
   /** True when nobody knows. A link in that email must then keep working. */
   readonly mayHaveArrived: boolean;
-  /** True when today's emails are used up, so trying again today is no use. */
-  readonly isLimit: boolean;
+  /** Set when today's or this month's emails are used up, so trying again now is no use. */
+  readonly limit: Limit | null;
 
   constructor(
     message: string,
-    { mayHaveArrived = false, isLimit = false }: Partial<Record<Reason, boolean>> = {},
+    {
+      mayHaveArrived = false,
+      limit = null,
+    }: { mayHaveArrived?: boolean; limit?: Limit | null } = {},
   ) {
     super(message);
     this.mayHaveArrived = mayHaveArrived;
-    this.isLimit = isLimit;
+    this.limit = limit;
   }
 }
 
-type Reason = "mayHaveArrived" | "isLimit";
+type Limit = "day" | "month";
 
 type Settings = Record<string, string | undefined>;
 
@@ -93,7 +96,9 @@ export type FamilyOutcome =
   /** Nobody knows if it went out. Trying again within a day with the same key is safe. */
   | "unsure"
   /** Today's share is used up. Nothing was sent. */
-  | "limit";
+  | "limit"
+  /** The plan's emails for this month are used up. Nothing was sent. */
+  | "month_limit";
 
 /**
  * Sends an invitation or a reminder. `key` names this one email, and Resend sends the same
@@ -115,7 +120,9 @@ export async function sendFamilyEmail(
     return "sent";
   } catch (error) {
     note?.("failed");
-    if (error instanceof EmailError && error.isLimit) return "limit";
+    if (error instanceof EmailError && error.limit) {
+      return error.limit === "month" ? "month_limit" : "limit";
+    }
     logUnexpected(error);
     return error instanceof EmailError && error.mayHaveArrived ? "unsure" : "failed";
   }
@@ -141,7 +148,7 @@ async function deliver(
   const day = new Date().toISOString().slice(0, 10); // Resend counts days in UTC
   const share = Math.floor(EMAIL_DAILY_LIMIT * SHARES[family?.kind ?? "account"]);
   if (!(await reserveOne(day, share))) {
-    throw new EmailError("The daily email limit is used up.", { isLimit: true });
+    throw new EmailError("The daily email limit is used up.", { limit: "day" });
   }
   const request = {
     method: "POST",
@@ -158,7 +165,7 @@ async function deliver(
     }),
   };
   let problem = "";
-  let isLimit = false;
+  let limit: Limit | null = null;
   let mayHaveArrived = false; // stays true, whatever a later attempt answers
   let failures = 0;
   let waits = 0;
@@ -178,7 +185,12 @@ async function deliver(
         return;
       }
       if (name === "concurrent_idempotent_requests") mayHaveArrived = true;
-      isLimit = name === "daily_quota_exceeded";
+      limit =
+        name === "daily_quota_exceeded"
+          ? "day"
+          : name === "monthly_quota_exceeded"
+            ? "month"
+            : null;
       // Not the daily or monthly quota, which also answer 429.
       if (name === "rate_limit_exceeded" && waits < MOST_WAITS) {
         waits++;
@@ -198,7 +210,7 @@ async function deliver(
   if (!mayHaveArrived) await giveBackOne(day);
   throw new EmailError(`Resend didn’t accept an email: ${problem}.`, {
     mayHaveArrived,
-    isLimit: isLimit && !mayHaveArrived,
+    limit: mayHaveArrived ? null : limit,
   });
 }
 

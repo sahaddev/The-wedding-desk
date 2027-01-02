@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { SaveErrorBanner } from "@/app/(auth)/form-parts";
 import type { ActionError } from "@/lib/result";
 import type { Invitation } from "@/modules/invitations/types";
@@ -21,13 +21,18 @@ type Round =
       step: "done";
       sent: number;
       failed: Letter[];
+      /** How many of those may have gone out all the same. */
+      unsure: number;
       /** Someone else sent or changed these meanwhile. */
       skipped: number;
-      /** Today's limit is reached, so trying again is no use. */
+      /** The email limit is reached, so trying again is no use. */
       isLimited: boolean;
       /** Why the round stopped early, if it did. */
       error: ActionError | null;
     };
+
+/** A round that stopped at the email limit. */
+export type Limited = { waiting: number; isMonth: boolean };
 
 const families = (count: number) => (count === 1 ? "1 family" : `${count} families`);
 
@@ -44,6 +49,7 @@ export function SendEmails({
   weddingId,
   families: unsent,
   hasEmails,
+  isAllSent,
   onLimit,
   onNews,
   children,
@@ -52,8 +58,10 @@ export function SendEmails({
   families: Invitation[];
   /** Whether any family has an email address. */
   hasEmails: boolean;
-  /** With how many are still waiting, or 0 when a new round starts. */
-  onLimit: (waiting: number) => void;
+  /** Whether all of those have had their invitation. */
+  isAllSent: boolean;
+  /** With `null` when a new round starts. */
+  onLimit: (limited: Limited | null) => void;
   /** For screen readers. */
   onNews: (message: string) => void;
   /** The button beside it on a wide screen. */
@@ -62,25 +70,37 @@ export function SendEmails({
   const question = useRef<HTMLDialogElement>(null);
   const progress = useRef<HTMLDialogElement>(null);
   const isBusy = useRef(false);
+  const isStopped = useRef(false);
   const [round, setRound] = useState<Round | null>(null);
   const router = useRouter();
   const count = unsent.length;
   const isSending = round?.step === "sending";
 
+  // The page can go in other ways than through the question below.
+  useEffect(() => {
+    isStopped.current = false;
+    return () => {
+      isStopped.current = true;
+    };
+  }, []);
+
   async function start(letters: Letter[]) {
     if (isBusy.current || letters.length === 0) return;
     isBusy.current = true;
-    onLimit(0);
+    isStopped.current = false;
+    onLimit(null);
     question.current?.close();
     setRound({ step: "sending", at: 1, of: letters.length });
     if (!progress.current?.open) progress.current?.showModal();
 
     const failed: Letter[] = [];
     let sent = 0;
+    let unsure = 0;
     let skipped = 0;
-    let waiting = 0;
+    let limited: Limited | null = null;
     let error: ActionError | null = null;
     for (const [index, { id, email, version }] of letters.entries()) {
+      if (isStopped.current) break;
       setRound({ step: "sending", at: index + 1, of: letters.length });
       const result = await send(() =>
         sendInRoundAction(weddingId, id, { email, version }),
@@ -88,10 +108,14 @@ export function SendEmails({
       if (result.ok) {
         const { outcome } = result.data;
         if (outcome === "sent") sent++;
-        else if (outcome === "limit") {
-          waiting = letters.length - index;
+        else if (outcome === "limit" || outcome === "month_limit") {
+          const isMonth = outcome === "month_limit";
+          limited = { waiting: letters.length - index, isMonth };
           break;
-        } else failed.push({ id, email, version: result.data.version });
+        } else {
+          failed.push({ id, email, version: result.data.version });
+          if (outcome === "unsure") unsure++;
+        }
       } else if (["CONFLICT", "NOT_FOUND"].includes(result.error.code)) skipped++;
       else if (result.error.code === "TOO_MANY_REQUESTS") {
         failed.push({ id, email, version });
@@ -102,15 +126,22 @@ export function SendEmails({
       }
     }
     isBusy.current = false;
+    if (isStopped.current) {
+      // They are leaving, and a refresh would get in the way of that.
+      setRound(null);
+      progress.current?.close();
+      return;
+    }
     router.refresh();
-    onLimit(waiting);
-    if (waiting > 0 && failed.length === 0) {
+    onLimit(limited);
+    if (limited && failed.length === 0) {
       setRound(null);
       progress.current?.close();
       onNews(sent > 0 ? `${sent} sent` : "");
       return;
     }
-    setRound({ step: "done", sent, failed, skipped, isLimited: waiting > 0, error });
+    const isLimited = limited !== null;
+    setRound({ step: "done", sent, failed, unsure, skipped, isLimited, error });
   }
 
   return (
@@ -133,7 +164,9 @@ export function SendEmails({
         {count > 0
           ? `${families(count)} ${count === 1 ? "hasn’t" : "haven’t"} been emailed yet`
           : hasEmails
-            ? "Every family with an email address has been emailed"
+            ? isAllSent
+              ? "Every family with an email address has been emailed"
+              : "No invitations to send right now"
             : "Add a family’s email address to send its invitation by email"}
       </p>
 
@@ -203,6 +236,13 @@ export function SendEmails({
                 .filter(Boolean)
                 .join(", ")}
             </h2>
+            {round.unsure > 0 && (
+              <p className="text-muted mt-2">
+                We couldn’t find out if{" "}
+                {round.unsure === 1 ? "1 email" : `${round.unsure} emails`} went out after
+                all. If you try again today, nobody gets it twice.
+              </p>
+            )}
             {round.skipped > 0 && (
               <p className="text-muted mt-2">
                 {families(round.skipped)} {round.skipped === 1 ? "was" : "were"} skipped,
@@ -242,6 +282,7 @@ export function SendEmails({
         title="Stop sending?"
         stay="Keep sending"
         goOn="Stop and leave"
+        onLeave={() => (isStopped.current = true)}
       >
         The families that haven’t been emailed yet won’t be. You can send the rest later.
       </UnsavedGuard>
@@ -249,21 +290,21 @@ export function SendEmails({
   );
 }
 
-/** Says that today's emails are used up. */
+/** Says that today's or this month's emails are used up. */
 export function LimitNotice({
   waiting,
+  isMonth,
   onClose,
-}: {
-  waiting: number;
-  onClose: () => void;
-}) {
+}: Limited & { onClose: () => void }) {
   return (
     <div className="mt-6 -mb-2">
       <Notice onClose={onClose}>
         <p>
-          Today’s email limit is reached.{" "}
+          {isMonth ? "This month’s" : "Today’s"} email limit is reached.{" "}
           {waiting === 1 ? "1 invitation is" : `${waiting} invitations are`} waiting.
-          Please send {waiting === 1 ? "it" : "them"} tomorrow.
+          {isMonth
+            ? `You can still share ${waiting === 1 ? "the link" : "their links"} yourself.`
+            : `Please send ${waiting === 1 ? "it" : "them"} tomorrow.`}
         </p>
       </Notice>
     </div>

@@ -26,9 +26,11 @@ export type InvitationDetails = {
 
 /** How a family's invitation email stands, for the address that is saved now. */
 export type EmailStatus = {
-  state: "no_address" | "not_sent" | "sending" | "sent" | "failed";
+  state: "no_address" | "not_sent" | "sending" | "sent" | "failed" | "unsure";
   /** The day it was sent, where the wedding is. */
   sentOn: string | null;
+  /** False when another try could bring the family a second email. Only for `unsure`. */
+  isRetrySafe: boolean;
   /** Goes back to the server with a send, which refuses if someone else was faster. */
   version: string;
 };
@@ -36,7 +38,7 @@ export type EmailStatus = {
 export type Reminder = { eventId: string; text: string };
 
 /** What became of one invitation email. `unsure`: nobody knows if it went out. */
-export type SendOutcome = "sent" | "failed" | "unsure" | "limit";
+export type SendOutcome = "sent" | "failed" | "unsure" | "limit" | "month_limit";
 
 /** A reply that the team was shown before it took an event away. */
 export type SeenReply = Pick<Reply, "eventId" | "status" | "headcount">;

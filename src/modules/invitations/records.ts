@@ -26,10 +26,14 @@ export type InvitationEmail = {
 };
 
 export type ReminderRecord = {
+  /** Part of the email's key. */
+  id: ObjectId;
   eventId: ObjectId;
   /** The event's day. An event that moves gets a new reminder for its new day. */
   day: string;
-  /** `waiting` for the daily limit. `lost` after Resend reported that it didn't arrive. */
+  /** A family whose address is corrected gets a reminder of its own there. */
+  to: string;
+  /** `waiting` for the email limit. `lost` after Resend reported that it didn't arrive. */
   status: "sending" | "sent" | "failed" | "unsure" | "waiting" | "lost";
   attempts: number;
   updatedAt: Date;
@@ -48,7 +52,7 @@ export type InvitationRecord = {
   token: string;
   replies: ReplyRecord[];
   invitationEmail: InvitationEmail;
-  /** One for each event and day, so nobody is reminded twice. Older families have none. */
+  /** One for each event, day and address, so nobody is reminded twice. Older families have none. */
   reminders?: ReminderRecord[];
   createdAt: Date;
   updatedAt: Date;

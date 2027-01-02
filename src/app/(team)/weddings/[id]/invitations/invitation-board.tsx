@@ -21,7 +21,7 @@ import { Icon } from "../icons";
 import { useRecordPanel } from "../use-record-panel";
 import { FamilyForm } from "./family-form";
 import { AddedPanel, FamilyDetails } from "./family-panels";
-import { LimitNotice, SendEmails } from "./send-emails";
+import { type Limited, LimitNotice, SendEmails } from "./send-emails";
 import { ChooseEvents, CopyLink, ShareOnWhatsApp } from "./share-link";
 
 const PAGE_SIZE = 50;
@@ -30,6 +30,7 @@ const EMAIL_FILTERS = {
   "": "All",
   not_sent: "Not emailed yet",
   failed: "Couldn’t send",
+  unsure: "Not sure it was sent",
   no_address: "No email address",
 } satisfies Partial<Record<EmailStatus["state"] | "", string>>;
 
@@ -48,7 +49,7 @@ export function InvitationBoard({ weddingId, couple, invitations, events }: Prop
   const [search, setSearch] = useState("");
   const [eventId, setEventId] = useState("");
   const [emailFilter, setEmailFilter] = useState<EmailFilter>("");
-  const [waiting, setWaiting] = useState(0);
+  const [limited, setLimited] = useState<Limited | null>(null);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [news, setNews] = useState("");
   const [added, setAdded] = useState<Invitation | null>(null);
@@ -88,10 +89,18 @@ export function InvitationBoard({ weddingId, couple, invitations, events }: Prop
   // Not the ones whose every event has started. Their details can still send it.
   const unsent = invitations.filter(
     (family) =>
-      ["not_sent", "failed"].includes(family.emailStatus.state) &&
+      ["not_sent", "failed", "unsure"].includes(family.emailStatus.state) &&
+      family.emailStatus.isRetrySafe &&
       canReply(family, events),
   );
-  const hasEmails = invitations.some(({ email }) => email);
+  const withEmail = invitations.filter(({ email }) => email);
+  // Few families are ever in this state, so the choice shows only when it finds some.
+  const filters = (Object.keys(EMAIL_FILTERS) as EmailFilter[]).filter(
+    (state) =>
+      state !== "unsure" ||
+      emailFilter === state ||
+      withEmail.some(({ emailStatus }) => emailStatus.state === state),
+  );
 
   const addButton =
     events.length > 0 ? (
@@ -129,8 +138,9 @@ export function InvitationBoard({ weddingId, couple, invitations, events }: Prop
           <SendEmails
             weddingId={weddingId}
             families={unsent}
-            hasEmails={hasEmails}
-            onLimit={setWaiting}
+            hasEmails={withEmail.length > 0}
+            isAllSent={withEmail.every(({ emailStatus }) => emailStatus.state === "sent")}
+            onLimit={setLimited}
             onNews={setNews}
           >
             {addButton}
@@ -141,7 +151,7 @@ export function InvitationBoard({ weddingId, couple, invitations, events }: Prop
         {news}
       </p>
 
-      {waiting > 0 && <LimitNotice waiting={waiting} onClose={() => setWaiting(0)} />}
+      {limited && <LimitNotice {...limited} onClose={() => setLimited(null)} />}
 
       {(details.isMissing || editing.isMissing) && (
         <div className="mt-5 -mb-2">
@@ -219,9 +229,9 @@ export function InvitationBoard({ weddingId, couple, invitations, events }: Prop
                 onChange={(event) => filterByEmail(event.target.value as EmailFilter)}
                 className="bg-card border-line text-body hover:border-heading focus-visible:outline-main h-12 w-full appearance-none truncate rounded-lg border pr-9 pl-3.5 text-[15px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
               >
-                {Object.entries(EMAIL_FILTERS).map(([state, label]) => (
+                {filters.map((state) => (
                   <option key={state} value={state}>
-                    {state ? label : "All emails"}
+                    {state ? EMAIL_FILTERS[state] : "All emails"}
                   </option>
                 ))}
               </select>
@@ -236,7 +246,7 @@ export function InvitationBoard({ weddingId, couple, invitations, events }: Prop
             aria-label="Show families by email"
             className="mt-4 flex flex-wrap gap-2 max-md:hidden"
           >
-            {(Object.keys(EMAIL_FILTERS) as EmailFilter[]).map((state) => {
+            {filters.map((state) => {
               const isChosen = state === emailFilter;
               return (
                 <button
@@ -428,6 +438,7 @@ const PILLS = {
 const EMAIL_TEXTS: Record<EmailStatus["state"], string> = {
   sent: "text-main",
   failed: "text-bronze",
+  unsure: "text-bronze",
   sending: "text-muted",
   not_sent: "text-muted",
   no_address: "text-muted",
@@ -487,7 +498,11 @@ function FamilyRow({
         className={`hidden items-center gap-2 text-sm leading-5 max-md:mt-3 max-md:flex ${EMAIL_TEXTS[family.emailStatus.state]}`}
       >
         <Icon
-          name={family.emailStatus.state === "failed" ? "info" : "invitations"}
+          name={
+            ["failed", "unsure"].includes(family.emailStatus.state)
+              ? "info"
+              : "invitations"
+          }
           className="size-4.5"
         />
         {spellEmailStatus(family.emailStatus)}

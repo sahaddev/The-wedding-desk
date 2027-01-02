@@ -18,9 +18,11 @@ const PROBLEMS: Record<Exclude<SendOutcome, "sent">, string> = {
   failed:
     "The email couldn’t be sent. Check the address, then try again, or share their link yourself.",
   unsure:
-    "We couldn’t find out if the email was sent. You can try again: within a day, they won’t get it twice.",
+    "We couldn’t find out if the email was sent. If you try again today, they won’t get it twice.",
   limit:
     "Today’s email limit is reached, so nothing was sent. Please send it tomorrow, or share their link yourself.",
+  month_limit:
+    "This month’s email limit is reached, so nothing was sent. You can still share their link yourself.",
 };
 
 /** A family's address, and the button that emails its invitation. */
@@ -42,7 +44,7 @@ export function EmailCard({
   const isStillOpen = useStillOpen();
   const question = useRef<HTMLDialogElement>(null);
   const { id, email, emailStatus } = family;
-  const { state, version } = emailStatus;
+  const { state, version, isRetrySafe } = emailStatus;
 
   function sendIt() {
     if (!mayStart()) return;
@@ -69,7 +71,7 @@ export function EmailCard({
           Email
         </h3>
         <p
-          className={`text-sm ${state === "sent" ? "text-main" : state === "failed" ? "text-bronze" : "text-muted"}`}
+          className={`text-sm ${state === "sent" ? "text-main" : ["failed", "unsure"].includes(state) ? "text-bronze" : "text-muted"}`}
         >
           {spellEmailStatus(emailStatus)}
         </p>
@@ -94,7 +96,7 @@ export function EmailCard({
               className={`${buttonClass("outline")} disabled:opacity-70`}
             >
               <Icon name="send" className="size-4.5" />
-              {state === "sent" ? "Send again" : "Send email"}
+              {state === "sent" || state === "unsure" ? "Send again" : "Send email"}
             </button>
           </div>
         </>
@@ -120,7 +122,9 @@ export function EmailCard({
       >
         {state === "sent"
           ? `${spellEmailStatus(emailStatus)}. They will get the invitation again.`
-          : "They will get their private link, with the events they are invited to."}
+          : !isRetrySafe
+            ? "We don’t know if the last email reached them. If it did, they will get the invitation twice."
+            : "They will get their private link, with the events they are invited to."}
       </QuestionDialog>
     </section>
   );
