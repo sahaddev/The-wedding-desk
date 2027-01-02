@@ -69,8 +69,8 @@ export function toResponse<T>(result: Result<T>): Response {
 
 /**
  * Leaves out the error's message, because database errors can repeat emails and
- * tokens. The type, code and code location are enough to find the cause. Settings and
- * email errors are the exception: their messages never hold anything private.
+ * tokens. The type, code and code location are enough to find the cause. Settings, photo
+ * storage and email errors are the exception: their messages never hold anything private.
  */
 export function logUnexpected(error: unknown): void {
   if (!(error instanceof Error)) {
@@ -86,4 +86,4 @@ export function logUnexpected(error: unknown): void {
 }
 
 const isSafeToLog = (error: Error) =>
-  error instanceof SettingsError || error.name === "EmailError";
+  error instanceof SettingsError || ["EmailError", "StorageError"].includes(error.name);

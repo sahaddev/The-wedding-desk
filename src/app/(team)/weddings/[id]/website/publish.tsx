@@ -6,7 +6,8 @@ import type { ActionError, Result } from "@/lib/result";
 import type { WebsiteDetails, WebsiteSettings } from "@/modules/weddings/website-types";
 import { QuestionDialog } from "../../question-dialog";
 import { send } from "../../send";
-import { buttonClass, CopyButton } from "../copy-button";
+import { buttonClass } from "../button-class";
+import { CopyButton } from "../copy-button";
 import { Icon } from "../icons";
 import { publishWebsiteAction, unpublishWebsiteAction } from "./actions";
 
@@ -102,8 +103,8 @@ export function PublishButtons({
           isHarmless
           error={error}
         >
-          Anyone with the link can see your names, wedding date, story and live stream.
-          Event details stay private.
+          Anyone with the link can see your names, photo, wedding date, story and live
+          stream. Event details stay private.
           <span className="mt-4 block">
             Check the address. You can’t change it while the website is published:
           </span>

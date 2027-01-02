@@ -28,12 +28,15 @@ export function UnsavedGuard({
   title = "Leave without saving?",
   stay = "Keep editing",
   goOn = "Leave without saving",
+  onLeave,
   children = "What you changed on this page will be lost.",
 }: {
   when: boolean;
   title?: string;
   stay?: string;
   goOn?: string;
+  /** Runs as soon as they choose to leave, which can be a while before the page goes. */
+  onLeave?: () => void;
   children?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -109,6 +112,7 @@ export function UnsavedGuard({
       onGoOn={() => {
         dialog.current?.close();
         isLeaving.current = true;
+        onLeave?.();
         leave.current?.();
       }}
     >

@@ -182,6 +182,7 @@ describe("what guests see", () => {
       storyTitle: "Our story",
       story: null,
       livePath: "/w/tanya-vikram/live",
+      couplePhotoUrl: null,
     });
   });
 

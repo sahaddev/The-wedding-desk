@@ -1,6 +1,6 @@
 import { ObjectId } from "mongodb";
 import { describe, expect, it } from "vitest";
-import { withTransaction } from "@/lib/db/client";
+import { closeClient, getClient, withTransaction } from "@/lib/db/client";
 import { ensureIndexes, INDEXES } from "@/lib/db/indexes";
 import { createTestDatabase, dropTestDatabase } from "./support/database";
 
@@ -107,6 +107,24 @@ describe("withTransaction", () => {
     });
     await expect(attempt).rejects.toThrow("second step failed");
     expect(await database.db.collection("tasks").countDocuments({ weddingId })).toBe(0);
+  });
+});
+
+describe("the connection", () => {
+  it("works again by itself after the database was off", async () => {
+    await closeClient();
+    const address = process.env.MONGODB_URI;
+    const ping = () => getClient().db().command({ ping: 1 });
+    try {
+      // Nothing listens on port 1, like a database that isn't started.
+      process.env.MONGODB_URI =
+        "mongodb://127.0.0.1:1/off_test?serverSelectionTimeoutMS=100";
+      await expect(ping()).rejects.toThrow();
+      await expect(ping()).rejects.toThrow("ECONNREFUSED"); // not "Topology is closed"
+    } finally {
+      process.env.MONGODB_URI = address;
+    }
+    await expect(ping()).resolves.toMatchObject({ ok: 1 });
   });
 });
 

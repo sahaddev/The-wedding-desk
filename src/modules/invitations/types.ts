@@ -1,3 +1,4 @@
+import type { FamilyAlbum } from "@/modules/photos/types";
 import type { WebsiteContent } from "@/modules/weddings/website-types";
 
 /** The most people one reply can hold. It only stops mistakes, such as a phone number. */
@@ -63,4 +64,6 @@ export type FamilyPage = WebsiteContent & {
   familyName: string;
   city: string;
   events: FamilyEvent[];
+  /** Approved photos only, and only from the events above. */
+  albums: FamilyAlbum[];
 };

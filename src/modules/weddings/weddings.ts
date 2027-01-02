@@ -312,6 +312,74 @@ export function inTurn<T>(
   });
 }
 
+/**
+ * For the photos module. Takes space for a photo before its upload, and throws
+ * `STORAGE_FULL` when it doesn't fit. Check and change are one update, so photos sent at
+ * the same moment can't pass the limit together.
+ */
+export async function reserveStorage(
+  weddingId: ObjectId,
+  bytes: number,
+  transaction: ClientSession,
+): Promise<void> {
+  const { matchedCount } = await weddings().updateOne(
+    {
+      _id: weddingId,
+      $expr: { $lte: [{ $add: ["$storageUsedBytes", bytes] }, "$storageLimitBytes"] },
+    },
+    { $inc: { storageUsedBytes: bytes } },
+    { session: transaction },
+  );
+  if (matchedCount === 0) {
+    throw new AppError("STORAGE_FULL", "There is no space left for more photos.");
+  }
+}
+
+/** For the photos module, together with deleting the photos that used the space. */
+export async function releaseStorage(
+  weddingId: ObjectId,
+  bytes: number,
+  transaction: ClientSession,
+): Promise<void> {
+  await weddings().updateOne(
+    { _id: weddingId },
+    [
+      {
+        $set: {
+          storageUsedBytes: { $max: [0, { $subtract: ["$storageUsedBytes", bytes] }] },
+        },
+      },
+    ],
+    { session: transaction },
+  );
+}
+
+/** For the photos module, which checks permission or a link first. */
+export async function readStorage(
+  weddingId: ObjectId,
+): Promise<{ usedBytes: number; limitBytes: number }> {
+  const record = await weddings().findOne(
+    { _id: weddingId },
+    { projection: { storageUsedBytes: 1, storageLimitBytes: 1 } },
+  );
+  if (!record) throw new AppError("NOT_FOUND", "We couldn’t find that wedding.");
+  return { usedBytes: record.storageUsedBytes, limitBytes: record.storageLimitBytes };
+}
+
+/** For the photos module. Returns the file that the new one replaces. */
+export async function swapCouplePhoto(
+  weddingId: ObjectId,
+  key: string | null,
+  transaction: ClientSession,
+): Promise<string | null> {
+  const before = await weddings().findOneAndUpdate(
+    { _id: weddingId },
+    { $set: { couplePhotoKey: key, updatedAt: new Date() } },
+    { session: transaction, projection: { couplePhotoKey: 1 }, returnDocument: "before" },
+  );
+  return before?.couplePhotoKey ?? null;
+}
+
 export type MyWedding = Wedding & { isCreator: boolean; isCouple: boolean };
 
 /**

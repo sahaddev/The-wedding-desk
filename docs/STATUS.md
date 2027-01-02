@@ -1,10 +1,10 @@
 # The Wedding Desk: project status
 
-Last updated: 31 Dec 2026
+Last updated: 2 Jan 2027
 
 The Wedding Desk is a free website where Indian couples and their families plan every wedding event in one place. Guests won't need an account: they will use a private link to see their invitation, reply, watch the live stream and share photos.
 
-**Right now:** the home page, sign-up, login, logout, forgotten passwords, creating a wedding, planning its events, keeping its task list, recording expenses, saving vendors, adding a team, inviting families who reply through a private link, and the wedding website with its live stream page work on a developer's computer. The site isn't online yet, and the other planning features are still to be built.
+**Right now:** the home page, sign-up, login, logout, forgotten passwords, creating a wedding, planning its events, keeping its task list, recording expenses, saving vendors, adding a team, inviting families who reply through a private link, the wedding website with its live stream page, and photo albums with QR codes for guests work on a developer's computer. The site isn't online yet, and the other planning features are still to be built.
 
 ## Progress
 
@@ -14,12 +14,12 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 | --- | --- | --- |
 | – | Home page | Done |
 | 1 | Project setup, database, login and permissions | In progress: login and password reset work; confirming an email after sign-up is left, and can wait for now |
-| 2 | Wedding setup, team, events and schedule | Done, except the couple photo, which comes later |
+| 2 | Wedding setup, team, events and schedule | Done |
 | 3 | Tasks, expenses, vendors and dashboard | Done |
 | 4 | Family invitations, private links and RSVP | Done. The page follows the website's theme. Links open only on the developer's computer until the site is online |
 | 5 | Batch email and 2-day reminders | Not started |
-| 6 | Wedding website, themes and live stream | Done, with all four themes. The couple photo comes with the photo gallery |
-| 7 | Photo upload, QR codes, approval and gallery | Not started |
+| 6 | Wedding website, themes and live stream | Done, with all four themes and the couple photo |
+| 7 | Photo upload, QR codes, approval and gallery | Done on a computer. Scanning a code with a real phone has to wait until the site is online |
 | 8 | Testing with one real wedding | Not started |
 
 ## What is done
@@ -53,7 +53,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **One wedding per person:** each person can create one. Weddings that someone else added them to don't count. For them, "Create your own wedding" is in the side menu. A bride or groom whose family created the wedding doesn't see it.
 - **Roles:** whoever creates the wedding becomes its admin. A bride or groom gets that role as well.
 - **Next:** "Open our wedding" on the finish screen opens the dashboard.
-- **Not included yet:** the couple photo. The love story is on the Website page.
+- **Added later:** the couple photo and the love story, both on the Website page.
 
 ### Editing wedding details
 
@@ -76,7 +76,8 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **The Wedding event:** it starts from the wedding's own details, and the two always stay the same. There can be only one. Deleting it leaves the wedding's details as they are.
 - **Two people at once:** nobody's save silently undoes someone else's, in events and in timeline steps.
 - **Deleting:** if families are invited, the question says how many, and how many replies would be lost. If more replies have arrived meanwhile, nothing is deleted until the person has seen the new number.
-- **Not included yet:** reminders, photos and QR codes.
+- **Photos:** "Photos" on an event's page opens its album. An event that still has photos can't be deleted, so they aren't lost by accident.
+- **Not included yet:** reminders.
 
 ### Team
 
@@ -143,7 +144,7 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Replying:** for each event, coming or not coming, and how many people. A reply can be changed until that event starts. After that, the page says that replies are closed. If the event starts or is taken away while someone is answering, the page says that their answer wasn't saved.
 - **Several people with one link:** if someone else in the family has just replied, the page shows that reply and keeps the unsent answer. Nobody's reply is replaced unseen.
 - **Privacy:** it never shows team notes, phone numbers, other events or other families. It stays out of search engines, and other websites don't receive its address. A replaced or deleted link says that it no longer works.
-- **Not included yet:** photos and the couple photo.
+- **Photos:** the couple photo at the top, and at the end the approved photos of the family's own events. See "Photos" below.
 - **Not tested yet:** Safari and a real phone. The phone layout was checked at a phone's size in a desktop browser.
 
 ### Wedding website
@@ -154,14 +155,26 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **For the team:** "Website" in the side menu opens `/weddings/[id]/website`. It has the theme, story, YouTube link and website address, with a phone beside them that shows every change straight away. "Live stream" in the menu opens the same page at that part.
 - **Publishing:** it asks first, and can be undone with "Unpublish". The address can't change while the website is published.
 - **Two people at once:** if someone else saved first, nothing is lost. The page shows what they changed and keeps what was typed.
-- **Not included yet:** the couple photo.
+- **Couple photo:** the team adds, changes or removes it on the Website page. It is saved straight away, and shows on the website and on every family's invitation. Without one, the couple's initials show.
 - **Not tested yet:** a real live broadcast, Safari and a real phone. An ordinary YouTube video played in a desktop browser. The video's owner has to allow embedding on YouTube.
+
+### Photos
+
+- **For the team:** "Photos" in the side menu opens `/weddings/[id]/photos`, for the whole wedding team. It shows one album for each event, how many photos wait for approval, and how much of the wedding's 2 GB is used.
+- **An album:** the team uploads photos, selects some to delete, and opens one full screen to look at, download, approve or delete. After approving or deleting, the next photo comes up. Deleting asks first.
+- **QR code:** each event has its own. The team can download it on an A5 card for printing, copy its link, or replace it. Replacing asks first, and the old code stops working at once.
+- **For guests:** the code opens `/u/[token]`, without an account. They choose photos, see the progress of each, and get a thank-you. A photo that failed can be tried again. Leaving before pressing "Upload", or while photos are being sent, asks first. Photos that haven't arrived then stop, for guests and for the team. The page shows only the couple's names and the event's name.
+- **Approval:** guests' photos wait until someone in the team approves them, one by one or all at once. Until then, only the team sees them.
+- **For families:** their invitation page ends with the approved photos of the events they are invited to. They can open them full screen and download them.
+- **Photo files:** each photo is made smaller on the phone or computer before it is sent, to about 0.5 MB. The place where it was taken isn't kept. Files are in a private Cloudflare R2 bucket, and each link to one ends within an hour.
+- **Limits:** one phone can add 100 photos a day, and one event takes 1,000 guest photos a day. Only photos that arrive count, not failed tries. When the 2 GB is full, the team and guests each see a message.
+- **Left out on purpose:** videos, guests' names, likes, comments, downloading a whole album, and albums on the public website.
+- **Not tested yet:** Safari, a real phone, and scanning a printed card. A code saved from the site was read correctly by a Mac's own scanner, and real photos were sent to the bucket from a desktop browser.
 
 ### Dashboard screen
 
 - **Where:** `/weddings/[id]`, for the wedding's team only. It has its own layout for phones.
 - **Works now:** the couple's names, city, date and countdown, the next three events that aren't over yet, the total spent, the families invited and how many have replied, the number of vendors, the number of unfinished and overdue tasks, the next three tasks, the replies for each event, the person's name and role, and logging out. People in several weddings' teams can also switch between them.
-- **Not included yet:** menu items for pages that aren't built are greyed out with "Soon".
 - **Managers** don't see the total spent card, or Expenses and Team in the menu.
 
 ### Project setup
@@ -170,17 +183,19 @@ This follows the build order in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). The home p
 - **Database:** the connection, a local database for development, and the indexes (fast lookups and no-duplicate rules) for all 14 planned collections. After the change for events, run `npm run db:indexes` once.
 - **Permissions:** the check for who may do what in a wedding, such as keeping managers out of expenses. The dashboard uses it.
 - **Input checks:** shared checks for text, money, dates and IDs, with clear error messages.
-- **Automatic tests:** they cover the database, accounts, password reset, the team, emails, weddings, events, tasks, expenses, vendors, invitations and replies, the website, permissions, input checks and error handling.
+- **Automatic tests:** they cover the database, accounts, password reset, the team, emails, weddings, events, tasks, expenses, vendors, invitations and replies, the website, photos and QR codes, permissions, input checks and error handling.
 
 ## What is next
 
-- **Step 7:** photos, QR codes, approval and the gallery, with the couple photo.
 - **Step 5:** batch email and reminders. The product owner decided on 30 Dec 2026 that invitation emails and reminders can wait.
 - **Step 1:** confirming an email after sign-up. The product owner decided it can wait.
 
 ## Still to decide or do before launch
 
 - Put the site online with `APP_URL` set to its real address, because family links are made from it. Then open a family's link on a real phone and in Safari.
+- Make a separate R2 bucket for the live site, and add the site's real address to its CORS policy. Without that, uploads are refused.
+- In that bucket, add a rule that deletes files under `uploads/` after one day. It removes what is left of uploads that were never finished.
+- Print the QR cards only once the site has its real address, because the code contains it.
 - Turn on email verification. Until then, sign-up accepts an email without checking who owns it.
 - Along with that, make sign-up give the same answer whether or not an email has an account. Today it says when one already does.
 - Set up the online database (MongoDB Atlas) and create its indexes, as [README.md](../README.md) explains. Development uses a local one.

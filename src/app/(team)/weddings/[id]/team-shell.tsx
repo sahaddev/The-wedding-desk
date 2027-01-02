@@ -19,6 +19,7 @@ type Section =
   | "events"
   | "tasks"
   | "invitations"
+  | "photos"
   | "vendors"
   | "expenses"
   | "website"
@@ -110,7 +111,12 @@ function Menu({
             label="Invitations"
             current={section === "invitations" && (isInner ? "true" : "page")}
           />
-          <NotOpenYet icon="photos" label="Photos" />
+          <MenuLink
+            href={`/weddings/${wedding.id}/photos`}
+            icon="photos"
+            label="Photos"
+            current={section === "photos" && (isInner ? "true" : "page")}
+          />
           <MenuLink
             href={`/weddings/${wedding.id}/vendors`}
             icon="vendors"
@@ -241,19 +247,6 @@ function MenuLink({
         <Icon name={icon} />
         {label}
       </Link>
-    </li>
-  );
-}
-
-/** A page that isn't built yet. It becomes a link when the page is ready. */
-function NotOpenYet({ icon, label }: { icon: IconName; label: string }) {
-  return (
-    <li className="text-placeholder flex min-h-12 items-center gap-3 px-3 text-sm font-medium lg:min-h-10">
-      <Icon name={icon} />
-      {label}
-      <span className="bg-chip text-muted ml-auto rounded-full px-2 py-0.5 text-xs">
-        Soon
-      </span>
     </li>
   );
 }

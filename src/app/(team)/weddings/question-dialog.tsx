@@ -43,12 +43,12 @@ export function QuestionDialog({
       </h2>
       <p className="text-muted mt-2 mb-6">{children}</p>
       {error && <SaveErrorBanner error={error} />}
-      <form
-        method="dialog"
-        className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"
-      >
+      {/* Not a form, because the question can be inside one. */}
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button
+          type="button"
           autoFocus
+          onClick={(event) => event.currentTarget.closest("dialog")?.close()}
           disabled={pending}
           className={`border-line text-heading hover:border-heading border ${buttonClass}`}
         >
@@ -62,7 +62,7 @@ export function QuestionDialog({
         >
           {goOn}
         </button>
-      </form>
+      </div>
     </dialog>
   );
 }

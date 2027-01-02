@@ -20,7 +20,7 @@ import { CopyButton } from "../copy-button";
 import { Icon } from "../icons";
 import { isAddressFreeAction } from "./actions";
 
-/** The four cards of the form. `start` is only what they hold at first. */
+/** The five cards of the form. `start` is only what they hold at first. */
 export function WebsiteFields({
   weddingId,
   couple,
@@ -28,6 +28,7 @@ export function WebsiteFields({
   typed,
   saved,
   edited,
+  couplePhoto,
   mistakes,
 }: {
   weddingId: string;
@@ -36,6 +37,8 @@ export function WebsiteFields({
   typed: WebsiteDetails;
   saved: WebsiteSettings;
   edited: ReadonlySet<keyof WebsiteDetails>;
+  /** Saves by itself, apart from the form. */
+  couplePhoto: ReactNode;
   mistakes: Mistakes;
 }) {
   return (
@@ -46,6 +49,13 @@ export function WebsiteFields({
           letters={initials(couple.brideName, couple.groomName)}
         />
         {mistakes.theme && <FieldError id="theme-note">{mistakes.theme}</FieldError>}
+      </Card>
+
+      <Card
+        title="Couple photo"
+        note="Shown on your website and your families’ invitations. It’s saved as soon as you choose it."
+      >
+        {couplePhoto}
       </Card>
 
       <Card title="Our story" note="Leave this empty to keep it off your website.">

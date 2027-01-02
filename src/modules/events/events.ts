@@ -4,6 +4,7 @@ import { type ClientSession, MongoServerError, type ObjectId } from "mongodb";
 import { z } from "zod";
 import { nowIn } from "@/lib/dates";
 import { getCollection, withTransaction } from "@/lib/db/client";
+import { getEnv } from "@/lib/env";
 import { objectId } from "@/lib/ids";
 import { requirePermission } from "@/lib/permissions";
 import { AppError } from "@/lib/result";
@@ -17,8 +18,10 @@ import {
   upcomingDay,
 } from "@/lib/validation";
 import { removeEvent } from "@/modules/invitations/records";
+import { closeAlbum } from "@/modules/photos/records";
 import { unlinkEvent } from "@/modules/tasks/records";
 import {
+  inTurn,
   readSharedDetails,
   saveSharedDetails,
   updateWedding,
@@ -49,7 +52,7 @@ type EventRecord = EventDetails & {
   weddingId: ObjectId;
   type: EventType;
   schedule: Step[];
-  /** For the event's QR code, which comes with photos. Never send it to the browser. */
+  /** In the event's QR code. Whoever has it can add photos, so only the Photos pages get it. */
   uploadToken: string;
   createdAt: Date;
   updatedAt: Date;
@@ -183,6 +186,82 @@ export async function getUpcomingEvents(
   };
 }
 
+const isUploadToken = (token: unknown): token is string =>
+  typeof token === "string" && /^[\w-]{43}$/.test(token);
+
+/** For the photos module: the event that a QR code belongs to, or `null` for a dead code. */
+export async function findUploadEvent(
+  token: unknown,
+): Promise<{ weddingId: ObjectId; eventId: ObjectId; name: string } | null> {
+  if (!isUploadToken(token)) return null;
+  const record = await events().findOne(
+    { uploadToken: token },
+    { projection: { weddingId: 1, name: 1 } },
+  );
+  return (
+    record && { weddingId: record.weddingId, eventId: record._id, name: record.name }
+  );
+}
+
+/** For the photos module, in the transaction that starts an upload. */
+export async function hasEvent(
+  weddingId: ObjectId,
+  eventId: ObjectId,
+  transaction: ClientSession,
+): Promise<boolean> {
+  const found = await events().findOne(
+    { _id: eventId, weddingId },
+    { projection: { _id: 1 }, session: transaction },
+  );
+  return found !== null;
+}
+
+const uploadLink = (token: string) => new URL(`/u/${token}`, getEnv().APP_URL).href;
+
+/** What each event's QR code opens, by event ID. Only for people who may manage photos. */
+export async function getUploadLinks(
+  userId: ObjectId,
+  weddingId: ObjectId,
+): Promise<Map<string, string>> {
+  const access = await requirePermission(userId, weddingId, "photos");
+  const found = await events()
+    .find({ weddingId: access.weddingId }, { projection: { uploadToken: 1 } })
+    .toArray();
+  return new Map(
+    found.map(({ _id, uploadToken }) => [_id.toHexString(), uploadLink(uploadToken)]),
+  );
+}
+
+/**
+ * Gives an event a new QR code. The old one stops working at once. `link` is the one the
+ * person was looking at, so two people can't replace each other's new code unseen.
+ */
+export async function replaceEventQr(
+  userId: ObjectId,
+  weddingId: ObjectId,
+  eventId: ObjectId,
+  input: unknown,
+): Promise<void> {
+  const access = await requirePermission(userId, weddingId, "photos");
+  const { link } = parseInput(z.object({ link: z.string() }), input);
+  const { matchedCount } = await events().updateOne(
+    {
+      _id: eventId,
+      weddingId: access.weddingId,
+      uploadToken: link.split("/").at(-1) ?? "",
+    },
+    { $set: { uploadToken: newUploadToken(), updatedAt: new Date() } },
+  );
+  if (matchedCount > 0) return;
+  await readEvent(access.weddingId, eventId); // throws when the event is gone
+  throw new AppError(
+    "CONFLICT",
+    "This event already has a newer QR code, so nothing was changed. The newer one is shown now.",
+  );
+}
+
+const newUploadToken = () => randomBytes(32).toString("base64url");
+
 /** For the tasks module, which checks permission first. */
 export async function listEventIds(
   weddingId: ObjectId,
@@ -273,7 +352,7 @@ export async function createEvent(
         ...details,
         ...(isWedding && NOTHING_SHARED),
         schedule: [],
-        uploadToken: randomBytes(32).toString("base64url"),
+        uploadToken: newUploadToken(),
         createdAt: now,
         updatedAt: now,
       },
@@ -363,8 +442,8 @@ export async function updateWeddingAndEvent(
  * Deletes an event and its timeline. The wedding keeps its own date, time and venue, and
  * the event's tasks stay without it. Invited families lose the event and their reply to it.
  * `seenReplies` is how many replies the person was told about. If there are more by now,
- * nothing is deleted and this throws `CONFLICT`.
- * Reminders and photos must be handled here too once they are built.
+ * nothing is deleted and this throws `CONFLICT`, as it does while the event has photos.
+ * Reminders must be handled here too once they are built.
  */
 export async function deleteEvent(
   userId: ObjectId,
@@ -374,7 +453,9 @@ export async function deleteEvent(
 ): Promise<void> {
   const access = await requirePermission(userId, weddingId, "events");
   const { seenReplies } = parseInput(z.object({ seenReplies: z.int().min(0) }), input);
-  await withTransaction(async (transaction) => {
+  // In turn, because an upload that starts at the same moment writes to the wedding too.
+  await inTurn(access.weddingId, async (transaction) => {
+    await closeAlbum(access.weddingId, eventId, transaction);
     await removeEvent(access.weddingId, eventId, seenReplies, transaction);
     await unlinkEvent(access.weddingId, eventId, transaction);
     await events().deleteOne(

@@ -4,7 +4,8 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { whatsAppLink } from "@/lib/whatsapp";
 import type { Invitation } from "@/modules/invitations/types";
-import { buttonClass, CopyButton, type ButtonLook } from "../copy-button";
+import { type ButtonLook, buttonClass } from "../button-class";
+import { CopyButton } from "../copy-button";
 import { Icon } from "../icons";
 
 type Props = {

@@ -449,6 +449,8 @@ describe("the family's page", () => {
       storyTitle: "Our story",
       story: null,
       livePath: "/w/ananya-kabir/live",
+      couplePhotoUrl: null,
+      albums: [],
       events: [
         {
           id: sangeet,

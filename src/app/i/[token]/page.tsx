@@ -6,6 +6,7 @@ import { cardClass } from "@/app/_home/ui";
 import { Countdown } from "@/app/_site/countdown";
 import { Jaali } from "@/app/_site/decor";
 import {
+  CouplePhoto,
   Frame,
   initials,
   MadeWith,
@@ -26,6 +27,7 @@ import { getFamilyPage } from "@/modules/invitations/family";
 import type { FamilyEvent } from "@/modules/invitations/types";
 import { isClassic } from "@/themes/themes";
 import { EventList } from "./event-list";
+import { FamilyPhotos } from "./family-photos";
 import { ReplyForm } from "./reply-form";
 
 // It names nobody, because chat apps and browsers keep a page's title.
@@ -61,12 +63,18 @@ export default async function FamilyInvitationPage({ params }: PageProps<"/i/[to
           <p className="text-muted max-w-58 text-balance wrap-anywhere md:max-w-100">
             Dear {familyName}, you’re invited
           </p>
-          <p
-            aria-hidden
-            className={`site-title mt-7 text-xl leading-7 ${isClassic(theme) ? "border-gold bg-section text-names flex size-17 items-center justify-center rounded-full border text-lg whitespace-nowrap" : "text-bronze tracking-[0.08em]"}`}
-          >
-            {initials(brideName, groomName)}
-          </p>
+          {page.couplePhotoUrl ? (
+            <div className="mt-7 mb-3">
+              <CouplePhoto site={page} />
+            </div>
+          ) : (
+            <p
+              aria-hidden
+              className={`site-title mt-7 text-xl leading-7 ${isClassic(theme) ? "border-gold bg-section text-names flex size-17 items-center justify-center rounded-full border text-lg whitespace-nowrap" : "text-bronze tracking-[0.08em]"}`}
+            >
+              {initials(brideName, groomName)}
+            </p>
+          )}
           <Names brideName={brideName} groomName={groomName} className="mt-3" />
           <span aria-hidden className="bg-bronze/50 my-6 h-px w-12" />
           <p className="text-body font-medium text-balance wrap-anywhere">
@@ -94,6 +102,14 @@ export default async function FamilyInvitationPage({ params }: PageProps<"/i/[to
           <Countdown daySpan={page.daySpan} now={now.getTime()} look="line" />
         )}
         <WatchLive site={page} place="family" />
+        {page.albums.length > 0 && (
+          <section aria-labelledby="photos-title">
+            <SiteHeading theme={theme} id="photos-title">
+              Photos
+            </SiteHeading>
+            <FamilyPhotos token={token} albums={page.albums} />
+          </section>
+        )}
         <MadeWith />
         <RefreshOnReturn />
       </main>

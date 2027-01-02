@@ -20,6 +20,8 @@ export type WebsiteSettings = WebsiteDetails & {
   /** The website's address and the live page's, as saved now. */
   link: string;
   liveLink: string;
+  /** Works for about an hour, like every photo's link. */
+  couplePhotoUrl: string | null;
 };
 
 /**
@@ -38,6 +40,8 @@ export type WebsiteContent = {
   story: string | null;
   /** The path of the page with the live video. */
   livePath: string;
+  /** Works for about an hour. The only photo that the general link may show. */
+  couplePhotoUrl: string | null;
 };
 
 /** The page that plays the live video. It works before the website is published. */

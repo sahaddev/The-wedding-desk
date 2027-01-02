@@ -4,6 +4,7 @@ import { z } from "zod";
 import { todayIn, weddingDaySpan } from "@/lib/dates";
 import { getEnv } from "@/lib/env";
 import { requirePermission } from "@/lib/permissions";
+import { viewLink } from "@/lib/r2";
 import { AppError } from "@/lib/result";
 import { findSlugProblem, tidySlug } from "@/lib/slugs";
 import { HOME_TIME_ZONE } from "@/lib/time-zones";
@@ -72,6 +73,7 @@ const SETTINGS = {
   youtubeVideoId: 1,
   slug: 1,
   published: 1,
+  couplePhotoKey: 1,
 } as const;
 
 const toSettings = (
@@ -83,6 +85,7 @@ const toSettings = (
   youtubeUrl: record.youtubeVideoId && youTubeLink(record.youtubeVideoId),
   slug: record.slug,
   isPublished: record.published,
+  couplePhotoUrl: record.couplePhotoKey && viewLink(record.couplePhotoKey),
   link: new URL(websitePath(record.slug), getEnv().APP_URL).href,
   liveLink: new URL(livePath(record.slug), getEnv().APP_URL).href,
 });
@@ -235,6 +238,7 @@ const CONTENT = {
   storyTitle: 1,
   story: 1,
   slug: 1,
+  couplePhotoKey: 1,
 } as const;
 
 const toContent = (
@@ -251,6 +255,7 @@ const toContent = (
   storyTitle: record.storyTitle ?? DEFAULT_STORY_TITLE,
   story: record.story,
   livePath: livePath(record.slug),
+  couplePhotoUrl: record.couplePhotoKey && viewLink(record.couplePhotoKey),
 });
 
 /** An address from outside. People may type it with capitals. */

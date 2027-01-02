@@ -16,6 +16,7 @@ import {
   useFocusFirstError,
 } from "@/app/(auth)/form-parts";
 import { PublicSite, SitePage } from "@/app/_site/site";
+import { useUploads } from "@/app/_photos/use-uploads";
 import { useOneAtATime } from "@/app/one-at-a-time";
 import { weddingDaySpan } from "@/lib/dates";
 import type { ActionError } from "@/lib/result";
@@ -33,7 +34,7 @@ import { MergeBanner } from "../../merge-banner";
 import type { Mistakes } from "../../new/step-fields";
 import { send } from "../../send";
 import { UnsavedGuard } from "../../unsaved-guard";
-import { buttonClass } from "../copy-button";
+import { buttonClass } from "../button-class";
 import { Icon } from "../icons";
 import { getLatestWebsiteAction, updateWebsiteAction } from "./actions";
 import {
@@ -44,6 +45,7 @@ import {
   readWebsiteDetails,
   spellOut,
 } from "./details";
+import { CouplePhotoCard } from "./couple-photo";
 import { WebsiteFields } from "./fields";
 import { PublishButtons } from "./publish";
 
@@ -77,6 +79,8 @@ export function WebsiteEditor({
   const preview = useRef<HTMLDialogElement>(null);
   const edited = new Set(DETAIL_NAMES.filter((name) => typed[name] !== opened[name]));
   const hasChanges = edited.size > 0;
+  // Kept here, because the fields start again after each save.
+  const photo = useUploads({ weddingId: wedding.id, purpose: "couple" });
 
   /** A new round makes the fields start again from these details. */
   function restart(details: WebsiteDetails, base: WebsiteDetails) {
@@ -181,6 +185,7 @@ export function WebsiteEditor({
     storyTitle: typed.storyTitle ?? DEFAULT_STORY_TITLE,
     story: typed.story,
     livePath: "",
+    couplePhotoUrl: saved.couplePhotoUrl,
   };
 
   return (
@@ -221,7 +226,21 @@ export function WebsiteEditor({
       </div>
 
       <div className="mt-6 grid gap-8 lg:mt-8 xl:grid-cols-[1fr_24rem] xl:items-start xl:gap-10">
-        <UnsavedGuard when={hasChanges} />
+        {photo.isSending ? (
+          <UnsavedGuard
+            when
+            title="Stop uploading?"
+            stay="Stay here"
+            goOn="Leave"
+            onLeave={photo.stop}
+          >
+            {hasChanges
+              ? "Your photo hasn’t finished uploading, and what you changed on this page will be lost."
+              : "Your photo hasn’t finished uploading, so it won’t be saved."}
+          </UnsavedGuard>
+        ) : (
+          <UnsavedGuard when={hasChanges} />
+        )}
         <form ref={form} onSubmit={submit} onChange={showTyped} noValidate>
           {/* Saving starts the fields again, so nothing can be typed meanwhile. */}
           <div inert={pending}>
@@ -233,6 +252,9 @@ export function WebsiteEditor({
               typed={typed}
               saved={saved}
               edited={edited}
+              couplePhoto={
+                <CouplePhotoCard uploads={photo} saved={saved} weddingId={wedding.id} />
+              }
               mistakes={Object.fromEntries(
                 Object.entries(mistakes ?? {}).filter(([name]) => !corrected.has(name)),
               )}

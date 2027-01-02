@@ -13,7 +13,7 @@ Where a decision here differs from the PRD, system design, database design or AP
 
 Decided by the product owner on 31 Dec 2026:
 
-- **Themes:** all four from the start: Green and Gold, Red and Gold, Soft Floral and Modern. The couple photo waits for the photo gallery.
+- **Themes:** all four from the start: Green and Gold, Red and Gold, Soft Floral and Modern. The couple photo came with the photo gallery.
 - **A family's private link:** it opens one page, with the invitation and replies first, then the story, the countdown and the live stream.
 
 Proposed to the product owner on 31 Dec 2026, without an objection so far:
@@ -164,7 +164,7 @@ Decided by the product owner on 30 Dec 2026:
 
 These were chosen by Claude while building, on 30 Dec 2026. The product owner can change them:
 
-- **What the form asks:** a family name, a phone number and at least one event. It doesn't ask for an email until invitations are sent by email. The family's page has no couple photo yet.
+- **What the form asks:** a family name, a phone number and at least one event. It doesn't ask for an email until invitations are sent by email.
 - **Largest reply:** 500 people. It only stops mistakes, such as a phone number typed as the number of people. The API design's limit of 50 no longer applies. Only one whole number is accepted, so "2-3" gets a message.
 - **When an event starts:** at its start time where the wedding is. Without a time, replies stay open until that day ends. Without a date, they stay open.
 - **The same number twice:** refused within a wedding, with the name it is saved under. Two families can have the same name.
@@ -194,6 +194,28 @@ These were chosen by Claude while building, on 30 Dec 2026. The product owner ca
 - **Storage:** 2 GB per wedding, kept as a setting.
 - **Couple photo:** its upload may have a temporary record without an event.
 - **Confirmed photos:** move them to a new location, so an old upload link can't replace them.
+
+Decided by the product owner on 31 Dec 2026:
+
+- **Cloudflare R2:** connected from the start, instead of keeping photos on the computer.
+- **Guests' names:** not asked for.
+- **Size:** about 0.5 MB for each photo.
+- **Photos only:** no videos.
+
+These were chosen by Claude while building, on 31 Dec 2026. The product owner can change them:
+
+- **File type:** every photo is turned into a JPEG in the browser, at most 2048 pixels on its longer side, with a small copy for the albums. This also removes the place where it was taken. A photo that the browser can't open gets a message.
+- **Checking:** the server reads each file and refuses anything that isn't a JPEG of the promised size.
+- **Limits:** 100 photos a day for each guest's device, and 1,000 guest photos a day for each event. Only photos that arrived or are on their way count. Tries that fail have a limit ten times as high, so nobody can send files without end. They aren't counted by internet address, because guests at a venue often share one.
+- **Links to photos:** they work for up to an hour. A page that stays open asks for new ones.
+- **Couple photo:** it is saved as soon as it is chosen, apart from the "Save" button. Any member of the team can change it. It uses the wedding's 2 GB too.
+- **Guests' photos from a team member:** a photo sent through the QR code waits for approval, also when the sender is logged in.
+- **"Approve all":** it leaves out photos that arrived after the page was opened, so nobody approves something unseen.
+- **Deleting an event:** refused while its album has photos. The message says how many there are. Uploads that aren't finished don't stop it, and end with the event.
+- **Replacing a QR code:** if someone else has just replaced it, theirs is kept and shown.
+- **An upload that is never finished:** it gives its space back as soon as the browser notices. If the connection is gone, that happens on the next try, or after 20 minutes when someone opens the Photos page, adds a photo, or scans the code of a full album. Leaving the page also ends it.
+- **The QR card:** an A5 picture at 300 dots per inch.
+- **Designs:** guests' names, "photos or videos", featured photos and scan figures that some Stitch screens show were left out.
 
 ## Data and content
 

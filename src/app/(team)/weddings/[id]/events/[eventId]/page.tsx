@@ -62,6 +62,9 @@ export default async function EventPage({
             {event.name}
           </h1>
           <div className="flex shrink-0 items-center gap-2">
+            <ButtonLink href={`/weddings/${weddingId}/photos/${event.id}`} look="outline">
+              Photos
+            </ButtonLink>
             <ButtonLink href={`${eventsPage}/${event.id}/edit`} look="outline">
               Edit
             </ButtonLink>

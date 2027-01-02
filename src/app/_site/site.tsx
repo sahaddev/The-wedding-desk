@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Icon } from "@/app/(team)/weddings/[id]/icons";
@@ -107,29 +108,64 @@ export function Frame({
   );
 }
 
+// Portrait frames, like the designs: wider for the two softer themes.
+const photoFrames = {
+  "green-gold": "h-42 w-28 @2xl:h-52 @2xl:w-36",
+  "red-gold": "h-42 w-28 @2xl:h-52 @2xl:w-36",
+  "soft-floral": "h-59 w-39 @2xl:h-75 @2xl:w-59",
+  modern: "h-52 w-39 @2xl:h-65 @2xl:w-56",
+};
+
+/** The couple's photo in the theme's frame. */
+export function CouplePhoto({ site }: { site: WebsiteContent }) {
+  const { theme, couplePhotoUrl, brideName, groomName } = site;
+  if (!couplePhotoUrl) return null;
+  const isModern = theme === "modern";
+  return (
+    <div
+      className={`bg-card shadow-soft border p-2.5 ${lines[theme][0]} ${isModern ? "" : isClassic(theme) ? "rounded-t-full" : "rounded-t-full rounded-b-xl"}`}
+    >
+      <Image
+        // A new link shows the same photo, so the size of the frame is all that matters.
+        src={couplePhotoUrl}
+        alt={`${brideName} and ${groomName}`}
+        width={472}
+        height={600}
+        unoptimized
+        loading="eager"
+        className={`bg-section object-cover object-[50%_30%] ${photoFrames[theme]} ${isModern ? "" : isClassic(theme) ? "rounded-t-full" : "rounded-t-full rounded-b-lg"}`}
+      />
+    </div>
+  );
+}
+
 /** The general website. It has no event, venue, city or time, because anyone can open it. */
 export function PublicSite({ site, now }: { site: WebsiteContent; now: number }) {
   const { theme, brideName, groomName, weddingDate, daySpan } = site;
   return (
     <main className="mx-auto flex w-full max-w-180 grow flex-col gap-16 px-6 pt-14 @2xl:gap-24 @2xl:pt-24">
       <header className="flex flex-col items-center text-center">
-        <Frame
-          theme={theme}
-          shape="arch"
-          className={
-            isClassic(theme)
-              ? "h-42 w-28 @2xl:h-52 @2xl:w-36"
-              : "h-59 w-39 gap-3 @2xl:h-75 @2xl:w-59 @2xl:gap-4"
-          }
-        >
-          {theme === "modern" && <Jaali className="size-7 @2xl:size-8" />}
-          <p
-            aria-hidden
-            className={`site-title text-names text-[28px] leading-9 whitespace-nowrap ${isClassic(theme) ? "@2xl:text-[32px] @2xl:leading-10" : "@2xl:text-[40px] @2xl:leading-12"}`}
+        {site.couplePhotoUrl ? (
+          <CouplePhoto site={site} />
+        ) : (
+          <Frame
+            theme={theme}
+            shape="arch"
+            className={
+              isClassic(theme)
+                ? "h-42 w-28 @2xl:h-52 @2xl:w-36"
+                : "h-59 w-39 gap-3 @2xl:h-75 @2xl:w-59 @2xl:gap-4"
+            }
           >
-            {initials(brideName, groomName)}
-          </p>
-        </Frame>
+            {theme === "modern" && <Jaali className="size-7 @2xl:size-8" />}
+            <p
+              aria-hidden
+              className={`site-title text-names text-[28px] leading-9 whitespace-nowrap ${isClassic(theme) ? "@2xl:text-[32px] @2xl:leading-10" : "@2xl:text-[40px] @2xl:leading-12"}`}
+            >
+              {initials(brideName, groomName)}
+            </p>
+          </Frame>
+        )}
         <Names brideName={brideName} groomName={groomName} className="mt-9 @2xl:mt-12" />
         {weddingDate && (
           <p className="text-bronze mt-3 text-base font-medium @2xl:mt-4 @2xl:text-lg">

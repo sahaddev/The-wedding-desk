@@ -1,6 +1,7 @@
 "use server";
 
 import type { Result } from "@/lib/result";
+import { removeCouplePhoto } from "@/modules/photos/photos";
 import {
   getWebsiteSettings,
   isAddressFree,
@@ -41,4 +42,8 @@ export async function publishWebsiteAction(
 
 export async function unpublishWebsiteAction(weddingId: unknown): Promise<Result<void>> {
   return change(weddingId, unpublishWebsite);
+}
+
+export async function removeCouplePhotoAction(weddingId: unknown): Promise<Result<void>> {
+  return change(weddingId, removeCouplePhoto);
 }

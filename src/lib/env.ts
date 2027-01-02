@@ -1,8 +1,8 @@
 import "server-only";
 import { z } from "zod";
 
-// Only the settings every page needs. Email has its own below. Photo and schedule
-// settings are added here when those features are built.
+// Only the settings every page needs. Email and photos have their own below. The schedule's
+// setting is added here when that is built.
 const envSchema = z.object({
   // The database name is required. Without one, MongoDB silently uses "test".
   MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\/[^/?#]+\/[^/?#]+/),
@@ -37,6 +37,27 @@ export function getEmailSettings(
     EMAIL_FROM: source.EMAIL_FROM || (isLive ? undefined : TEST_SENDER),
     EMAIL_DAILY_LIMIT: source.EMAIL_DAILY_LIMIT || undefined,
   });
+  if (parsed.success) return parsed.data;
+  const names = parsed.error.issues.map((issue) => issue.path.join("."));
+  throw new SettingsError(
+    `Missing or invalid settings: ${names.join(", ")}. See .env.example.`,
+  );
+}
+
+const photoSchema = z.object({
+  R2_ACCOUNT_ID: z.string().regex(/^[0-9a-f]{32}$/),
+  R2_ACCESS_KEY_ID: z.string().min(1),
+  R2_SECRET_ACCESS_KEY: z.string().min(1),
+  R2_BUCKET: z.string().regex(/^[a-z0-9-]{3,63}$/),
+});
+
+export type PhotoSettings = z.infer<typeof photoSchema>;
+
+/** Read only when a photo is saved or shown, so the rest of the app works without them. */
+export function getPhotoSettings(
+  source: Record<string, string | undefined> = process.env,
+): PhotoSettings {
+  const parsed = photoSchema.safeParse(source);
   if (parsed.success) return parsed.data;
   const names = parsed.error.issues.map((issue) => issue.path.join("."));
   throw new SettingsError(

@@ -159,7 +159,8 @@ async function countingInvite(
     isSpent = outcome.delivery !== "failed";
     return outcome;
   } finally {
-    if (!isSpent) await Promise.all(counted.map(uncountAttempt)).catch(logUnexpected);
+    if (!isSpent)
+      await Promise.all(counted.map((key) => uncountAttempt(key))).catch(logUnexpected);
   }
 }
 

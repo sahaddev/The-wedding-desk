@@ -8,6 +8,8 @@ import { HOME_TIME_ZONE, zoneLetters } from "@/lib/time-zones";
 import { parseInput } from "@/lib/validation";
 import { readEvents } from "@/modules/events/events";
 import { hasStarted, isNextDayStep } from "@/modules/events/times";
+import { readAlbumPage, readDownload, readFamilyAlbums } from "@/modules/photos/albums";
+import type { PhotoList } from "@/modules/photos/types";
 import { readFamilyWebsite } from "@/modules/weddings/website";
 import { type InvitationRecord, invitations } from "./records";
 import { type FamilyPage, MAX_PEOPLE, type Reply, type ReplyStatus } from "./types";
@@ -33,34 +35,67 @@ export async function getFamilyPage(
     readEvents(record.weddingId),
   ]);
   const localNow = nowIn(timeZone, now);
+  const invitedTo = events.filter(({ id }) =>
+    record.eventIds.some((invited) => invited.equals(id)),
+  );
   return {
     familyName: record.familyName,
     ...website,
-    events: events
-      .filter(({ id }) => record.eventIds.some((invited) => invited.equals(id)))
-      .map((event) => {
-        const { id, name, day, startTime, endTime, venue, mapUrl, schedule } = event;
-        const reply = record.replies.find(({ eventId }) => eventId.equals(id));
-        const isAbroad = timeZone !== HOME_TIME_ZONE;
-        return {
-          id,
-          name,
-          day,
-          startTime,
-          endTime,
-          zone: isAbroad && day ? zoneLetters(timeZone, day) : null,
-          venue,
-          mapUrl,
-          schedule: schedule.map(({ time, title }) => ({
-            time,
-            title,
-            isNextDay: isNextDayStep(time, startTime, endTime),
-          })),
-          reply: reply ? { status: reply.status, headcount: reply.headcount } : null,
-          isClosed: hasStarted(event, localNow),
-        };
-      }),
+    albums: await readFamilyAlbums(record.weddingId, invitedTo),
+    events: invitedTo.map((event) => {
+      const { id, name, day, startTime, endTime, venue, mapUrl, schedule } = event;
+      const reply = record.replies.find(({ eventId }) => eventId.equals(id));
+      const isAbroad = timeZone !== HOME_TIME_ZONE;
+      return {
+        id,
+        name,
+        day,
+        startTime,
+        endTime,
+        zone: isAbroad && day ? zoneLetters(timeZone, day) : null,
+        venue,
+        mapUrl,
+        schedule: schedule.map(({ time, title }) => ({
+          time,
+          title,
+          isNextDay: isNextDayStep(time, startTime, endTime),
+        })),
+        reply: reply ? { status: reply.status, headcount: reply.headcount } : null,
+        isClosed: hasStarted(event, localNow),
+      };
+    }),
   };
+}
+
+const albumPage = z.object({
+  eventId: objectId,
+  after: objectId.nullable(),
+  take: z.int().min(1).max(500),
+});
+
+/** More approved photos from one event, if this family is invited to it. */
+export async function getFamilyPhotos(
+  token: unknown,
+  input: unknown,
+): Promise<PhotoList> {
+  const record = await findByToken(token);
+  if (!record) throw deadLink();
+  const { eventId, after, take } = parseInput(albumPage, input);
+  if (!record.eventIds.some((id) => id.equals(eventId))) throw notInvited();
+  return readAlbumPage(record.weddingId, eventId, "approved", { after, take });
+}
+
+/** A link that saves one photo. Any photo they may not see "isn't there". */
+export async function getFamilyPhotoDownload(
+  token: unknown,
+  photoId: unknown,
+): Promise<string> {
+  const record = await findByToken(token);
+  if (!record) throw deadLink();
+  return readDownload(record.weddingId, parseInput(objectId, photoId), {
+    status: "approved",
+    eventId: { $in: record.eventIds },
+  });
 }
 
 const HOW_MANY = "Enter how many people are coming";
